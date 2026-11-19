@@ -50,6 +50,30 @@ git pull --rebase
 
 推送走 SSH（`git@github.com:ClementGu/agent-skills.git`），不使用 HTTPS + token。
 
+## 多环境写入分工（2026-11-19 实测定稿）
+
+**只有一台机器负责写，其余环境只读。**
+
+| 环境 | 认证方式 | 权限 | 职责 |
+|---|---|---|---|
+| Mac（本地） | 账号级 SSH 密钥 | **读写** | **唯一写入点**：所有修改、提交、推送在这里做 |
+| 云端（vm） | 仓库级 Deploy Key | **只读**（认证可过、可 pull、push 被拒） | 只执行 `git pull`，**禁止在云端 commit / push** |
+
+云端 Deploy Key 的 `Allow write access` 实际未生效，实测推送返回 `Please make sure you have the correct access rights`。**该权限位不支持在此环境修改，因此维持只读，不作为缺陷处理。**
+
+在云端要改准则时的正确做法：
+
+```bash
+# 云端：改完不提交，只保留工作区改动（或用 patch 带走）
+git diff > /tmp/change.patch
+# 回 Mac：取回改动并提交推送
+git apply /tmp/change.patch && git add -A && git commit -m "..." && git push
+# 云端再拉取
+git pull --rebase
+```
+
+若在云端误提交了，不要 push，用 `git reset --soft origin/main` 撤回提交、保留文件改动，再按上面把改动带回 Mac。
+
 ## 链接自检（新环境接入后运行）
 
 以下命令不写死路径，按本机实际情况探测：
