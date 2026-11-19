@@ -1,21 +1,23 @@
 ---
 name: GitHub 操作规范
-version: 1.0
+version: 1.1
 type: environment-operations-spec
 applies_to: 所有需要操作 GitHub 的智能体
 authority: 本机 GitHub 操作的唯一权威说明
 location: /Users/apple/Documents/多智能体协作文件夹/Skills/GitHub操作规范.md
-last_verified: 2026-11-18
+last_verified: 2026-11-19
 ---
 
-# GitHub 操作规范 v1.0
+# GitHub 操作规范 v1.1
 
 > **本文件是全公共路径下唯一的一份**：所有智能体都从这里读取，不在各自环境复制副本，避免出现版本分裂。
 > 机器实际连通状态会变，**每次动手前先按"第 4 节 动手前自检"实测一遍**，不要凭本文件的记录直接开干。
 
 ---
 
-## 一、本机现状（2026-11-18 实测）
+## 一、本机现状（Mac，2026-11-19 实测）
+
+> 本节只描述**可写环境**（主人本机）。其他环境（云端 / 远程执行机）的权限与分工见规则 5，不要拿本节结论套到那些环境上。
 
 | 项 | 实际值 |
 |---|---|
@@ -32,7 +34,7 @@ last_verified: 2026-11-18
 
 ---
 
-## 二、四条硬规则（不可违反）
+## 二、五条硬规则（不可违反）
 
 ### 规则 1｜认证只走 SSH，永久禁用 HTTPS+token
 
@@ -74,6 +76,42 @@ git config --global user.email "865460375@qq.com"
 
 - 只写本机全局配置，**不要在仓库里另设一套**
 - 提交前可核对：`git config --get user.name` / `git config --get user.email`
+
+### 规则 5｜多环境写入分工：Mac 唯一写入，其他环境只读
+
+**同一仓库可能被多个环境访问，但只有一个环境负责写。**
+
+| 环境类型 | 典型认证 | 权限 | 职责 |
+|---|---|---|---|
+| 主人自己的机器（账号级 SSH 密钥） | 账号级 SSH | **读写** | **唯一写入点**：所有 commit / push 都在这里做 |
+| 云端 / 远程执行环境（仓库级 Deploy Key） | 仓库级 Deploy Key | **只读**（可认证、可 pull、push 被拒） | 只执行 `git pull`，**禁止 commit / push** |
+
+判定某环境能不能写，**不要猜，实测一次**：
+
+```bash
+# 能认证 ≠ 能写。认证通过只说明密钥被接受
+ssh -T git@github.com
+# 能写要单独验证：试推一个空提交，或直接看 push 的错误措辞
+```
+
+**错误措辞就是判据**：`Please make sure you have the correct access rights and the repository exists.` 在「认证已通、能 pull」的前提下出现，就是 **Deploy Key 只读**，不是密钥坏了、不是网络问题。此时**不要重试、不要换地址、不要改 remote**，该环境就是没有写权限。
+
+在只读环境产生了修改，正确做法是把改动带回可写环境提交：
+
+```bash
+# 只读环境：改动留在工作区，不提交；或用 patch 带走
+git diff > /tmp/change.patch
+#   若已误提交：git reset --soft origin/main   # 撤提交、保留文件改动，且不产生 push
+
+# 可写环境：取回改动再提交推送
+git apply /tmp/change.patch
+git add -A && git commit -m "<说明>" && git push
+
+# 只读环境：同步
+git pull --rebase
+```
+
+**开启写权限属于主人的网页操作**（Deploy Key 条目上的 `Allow write access`），智能体不得代替执行。若主人决定不开，就按只读环境对待，不要反复试探。
 
 ---
 
@@ -130,9 +168,10 @@ git pull --rebase          # 优先 rebase，保持历史线性
 [ ] 3. git config --get user.email = 865460375@qq.com
 [ ] 4. git remote get-url origin 是 git@github.com: 开头（推送前）
 [ ] 5. 没有使用任何 HTTPS 地址或 token
+[ ] 6. 当前环境是否具备写权限（规则 5）：只读环境只 pull，不在本地 commit 后push
 ```
 
-五项有任何一项不符，**先修正再继续**，不要带着问题往下跑。
+六项有任何一项不符，**先修正再继续**，不要带着问题往下跑。
 
 ---
 
@@ -146,6 +185,7 @@ git pull --rebase          # 优先 rebase，保持历史线性
 | `Host key verification failed` | 首次连接未收录 GitHub 主机指纹 | `ssh-keyscan github.com >> ~/.ssh/known_hosts`，或临时用 `-o StrictHostKeyChecking=accept-new` |
 | 推送成功但提交作者不对 | 仓库内另设了 user.name/email | 检查 `git config --local user.email`，清掉本地覆盖 |
 | `non-fast-forward` / 推送被拒 | 远程有新提交 | `git pull --rebase` 后再推 |
+| `Please make sure you have the correct access rights...` **但认证已通、能 pull** | Deploy Key 只读（该环境不具备写权限） | 按规则 5：不在该环境提交，改动带回可写环境推送。**不要重试、不要改 remote** |
 
 ---
 
@@ -158,6 +198,7 @@ git pull --rebase          # 优先 rebase，保持历史线性
 - ✗ 代替主人去 GitHub 网页创建仓库、改权限、加公钥
 - ✗ 在 remote 未确认是 SSH 形式时直接 `git push`
 - ✗ 遇到认证失败反复重试（重试不会成功，只会浪费时间）
+- ✗ **在只读环境（如云端）commit 后尝试 push**（规则 5：那里没有写权限，改动应带回可写环境）
 
 ---
 
@@ -188,7 +229,7 @@ git config --global user.email "865460375@qq.com"
 
 ## 八、给智能体的一句话执行摘要
 
-> 每次碰 GitHub：先 `ssh -T` 验 `Hi ClementGu!` → 克隆/推送一律 `git@github.com:ClementGu/<repo>.git` → 推送前 `git remote get-url origin` 校验不是 SSH 就先 `set-url` 改掉 → 提交身份 `ClementGu` / `865460375@qq.com` → 全程不碰 HTTPS 和 token → 认证失败就报错停下，不重试。
+> 每次碰 GitHub：先 `ssh -T` 验 `Hi ClementGu!` → 克隆/推送一律 `git@github.com:ClementGu/<repo>.git` → 推送前 `git remote get-url origin` 校验不是 SSH 就先 `set-url` 改掉 → 提交身份 `ClementGu` / `865460375@qq.com` → **写操作只在有写权限的环境做，只读环境（云端 Deploy Key）只 `pull`，改动带回可写环境提交** → 全程不碰 HTTPS 和 token → 认证或推送失败就报错停下，不重试。
 
 ---
 
