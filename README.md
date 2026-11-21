@@ -15,10 +15,13 @@ agent-skills/
 ├── skills/
 │   ├── master-work-rules/
 │   │   └── SKILL.md             # 准则的技能化形式，供智能体加载
-│   └── clarify-before-acting/
-│       └── SKILL.md             # 前置澄清方法论（准则第 1.5 步的支撑）
+│   ├── clarify-before-acting/
+│   │   └── SKILL.md             # 前置澄清方法论（准则第 1.5 步的支撑）
+│   └── host-rules/
+│       └── SKILL.md             # 会签主持人岗位技能（只裁定不代做）
 └── docs/
-    └── GitHub操作规范.md        # 本机 SSH 配置与推送流程 v1.0
+    ├── GitHub操作规范.md        # 本机 SSH 配置与推送流程 v1.1
+    └── protocol-envelope-v1.md  # 多智能体会签信封协议 v1.0（唯一协议正文）
 ```
 
 ## 各文件说明
@@ -29,6 +32,8 @@ agent-skills/
 | `skills/master-work-rules/SKILL.md` | 准则的技能封装，含 frontmatter 便于智能体自动加载 | 智能体启动时 |
 | `skills/clarify-before-acting/SKILL.md` | 任务有歧义或缺参数时，如何提出最多 3 个带选项的问题 | 判断该不该先问时 |
 | `docs/GitHub操作规范.md` | 本机 SSH 已打通，克隆/推送/自检的完整流程与故障对照表 | 涉及 GitHub 操作时 |
+| `skills/host-rules/SKILL.md` | 主持人岗位边界、T/R/DONE 收发规则、状态机与升级规则 | 需要主持会签线程或封签时 |
+| `docs/protocol-envelope-v1.md` | 信封协议正文：字段骨架、四类词表、机械校验、例外规则 | 写/校任何 T、R、DONE 前 |
 
 ## 真相源规则
 
@@ -112,7 +117,9 @@ md5sum <技能根目录>/master-work-rules/SKILL.md skills/master-work-rules/SKI
 ## 版本
 
 - 准则：v1.3
-- GitHub 操作规范：v1.0（2026-11-18 验证）
+- GitHub 操作规范：v1.1（2026-11-19 实测）
+- 会签信封协议：v1.0（2026-11-21 定稿）
+- 主持人技能：v1.0
 
 ## 提交约定
 
