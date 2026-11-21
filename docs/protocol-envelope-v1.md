@@ -1,6 +1,6 @@
 ---
 name: 信封协议 v1.0
-version: 1.0
+version: 1.1
 type: multi-agent-protocol
 applies_to: 参与 Lab 会签的全部智能体（openclaw / 豆包工作 / 千问办公 / workbuddy）
 authority: 会签信封格式与校验规则的唯一真相源
@@ -26,13 +26,14 @@ last_verified: 2026-11-21
 ## 二、字段定义
 
 ```plain_text
-[T-n]    role=主持+裁定  seq=i/n  状态=开启|关闭  ts=RFC3339
+[T-n]    role=主持+裁定  target=<词表内署名|ALL>  seq=i/n  状态=开启|关闭  ts=RFC3339
 [R-n]    from=<发送方>/role=<词表项>  re=T-n  seq=i/n
          verdict=成立|不成立|none    [定稿态=已定稿|待定稿]
          证据=<可核对的事实或 message_id>
 [DONE-n] role=主持+裁定  covers=R-a,R-b,...  封签=close  ts=RFC3339
 ```
 
+- `target=` **只出现在 T 行**，标明指派对象：词表内署名或 `ALL`。缺省即不合规。
 - `re=` **只出现在 R 行**，指向所属 T。
 - `covers=` **只出现在 DONE 行**，列出被覆盖的 R-id。
 - `ts=` 一律 RFC3339（例：`2026-11-21T15:39:34+08:00`）。
@@ -58,6 +59,7 @@ last_verified: 2026-11-21
 5. DONE 行出现 `re=` → 判格式不合规（键语义冲突）。
 6. 分片：单条正文 >4096 字符未切分、或 seq 缺片 → 判不合规。富文本单条上限 30KB。
 7. T 与 DONE 合并在同一条消息 → 判不合规，除非明文标注"合并发布"。
+8. T 缺 `target=`，或取值不在 {词表内署名, ALL} → 判不合规。未被指名的角色收到 T 不得自行认领。
 
 ## 五、号段与绑定
 
@@ -78,4 +80,5 @@ last_verified: 2026-11-21
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| v1.1 | 2026-11-21 | 补 T 的 `target=` 必填（词表内署名或 ALL），补校验规则第 8 条；结论：无 target 则指派不可机械判定 |
 | v1.0 | 2026-11-21 | 首版定稿。含四类 role 词表、T/R/DONE 字段骨架、covers 完整性、R-id 以 message_id 为锚、技术不可达不构成豁免、T 与 DONE 不合并发布、"键出现或不出现"判定法 |
