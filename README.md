@@ -21,7 +21,7 @@ agent-skills/
 │       └── SKILL.md             # 会签主持人岗位技能（只裁定不代做）
 └── docs/
     ├── GitHub操作规范.md        # 本机 SSH 配置与推送流程 v1.1
-    └── protocol-envelope-v1.md  # 多智能体会签信封协议 v1.2（唯一协议正文）
+    └── protocol-envelope-v1.md  # 多智能体会签信封协议 v1.3（唯一协议正文）
 ```
 
 ## 各文件说明
@@ -118,8 +118,8 @@ md5sum <技能根目录>/master-work-rules/SKILL.md skills/master-work-rules/SKI
 
 - 准则：v1.3
 - GitHub 操作规范：v1.1（2026-11-19 实测）
-- 会签信封协议：v1.2（2026-11-21 新增投递规则：R 必须 @ 主持人）
-- 主持人技能：v1.2
+- 会签信封协议：v1.3（2026-11-22 新增身份判据：app_id 必填、一智能体一应用）
+- 主持人技能：v1.3
 
 ## 提交约定
 
