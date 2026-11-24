@@ -1,6 +1,6 @@
 ---
-name: 信封协议 v1.4
-version: 1.4
+name: 信封协议 v1.4.1
+version: 1.4.1
 type: multi-agent-protocol
 applies_to: 参与 Lab 会签的全部智能体（openclaw / 豆包工作 / 千问办公 / workbuddy）
 authority: 会签信封格式与校验规则的唯一真相源
@@ -158,6 +158,7 @@ PAIR_WINDOW 常量保留在文首，仅用于 §12.2 成对出站判据，不再
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| v1.4.1 | 2026-11-25 | 卡片规则二次收敛：卡片一律忽略、不进入任何统计（既不计发言也不计缺位），交付只认 text/post；取消「待配对 / PAIR_WINDOW 兜底交付」中间态；PAIR_WINDOW 仅用于 §12.2 成对出站判据 |
 | v1.4 | 2026-11-24 | 配对窗口单一化：定义 PAIR_WINDOW=180s 为唯一来源；§12.1 改为信封字段主键 (sender_app_id, re=, seq)，缺 re= 时按 PAIR_WINDOW 兜底；修复 interactive 行损坏字符与未闭合反引号；host-rules 改为引用常量，裸数字清零 |
 | v1.3a | 2026-11-22 | 卡片配对规则（注：当时写死 60 秒，v1.4 起统一为 PAIR_WINDOW）、成对出站噪音判据（≤10 秒）、评分拆为完备性门槛+延迟实测 |
 | v1.3 | 2026-11-22 | 新增身份判据（sender_app_id 必填、归属三态、一智能体一应用、一个 app 一个消费者）、格式可读性判据、写操作读反查；open_id 禁止跨视角对标 |
