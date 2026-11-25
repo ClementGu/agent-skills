@@ -1,0 +1,94 @@
+name: 代码质量门禁（open-code-review）
+
+# 这个 workflow 存在的唯一理由：ocr 自己不会拦人。
+# ocr review 报出 critical 也 exit 0，所以「把 ocr 写进 CI」这件事本身不构成门禁。
+# 真正拦住的是 scripts/quality-gate.sh 里那层 severity 计数。
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  ocr-gate:
+    name: ocr 质量门禁
+    runs-on: ubuntu-latest
+    # fork 来的 PR 取不到仓库 secret，跑起来必然失败，干脆不跑。
+    # 这样 reviewer 看到的是 "skipped"，不会被一个假绿灯骗过去。
+    if: github.event.pull_request.head.repo.full_name == github.repository
+
+    env:
+      OCR_PROVIDER: deepseek
+      OCR_MODEL: deepseek-reasoner
+      OCR_FAIL_SEVERITIES: critical,high
+      OCR_MAX_TOKENS: 800000
+      OCR_OUTPUT: ocr-report.json
+      # key 不放 job 级 env：否则每个 step 都能读到，包括未固定版本的安装步骤
+
+    steps:
+      - name: 取代码（需要完整历史才能算 merge-base）
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 装 open-code-review
+        run: npm install -g @alibaba-group/open-code-review@1.14.3
+
+      - name: 确认门禁具备运行条件
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          if [ -z "${DEEPSEEK_API_KEY}" ]; then
+            echo "::error::仓库没有配置 DEEPSEEK_API_KEY，门禁无法执行。请在 Settings → Secrets 添加。"
+            exit 1
+          fi
+          ocr --version
+
+      - name: 跑门禁
+        id: gate
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        # 不用 continue-on-error 会中断后续上传 artifact，所以先接住再在最后统一拦住
+        continue-on-error: true
+        run: |
+          git fetch --no-tags origin \
+            "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+          bash scripts/quality-gate.sh --from "origin/${{ github.base_ref }}"
+
+      - name: 把问题标到具体代码行
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          p = os.environ.get("OCR_OUTPUT", "ocr-report.json")
+          if not os.path.exists(p):
+              raise SystemExit(0)
+          d = json.load(open(p))
+          for c in d.get("comments") or []:
+              if (c.get("severity") or "").lower() not in ("critical", "high"):
+                  continue
+              msg = (c.get("content") or "").replace("\n", " ").replace("%", "%25").replace("\r", "")
+              print(f"::error file={c.get('path')},line={c.get('start_line')}::[{c.get('severity')}] {msg[:400]}")
+          PY
+
+      - name: 上传评审报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ocr-report
+          path: ocr-report.json
+          if-no-files-found: warn
+
+      - name: 门禁不通过则阻断合并
+        if: steps.gate.outcome != 'success'
+        run: |
+          echo "::error::质量门禁未通过（详见上方日志与 ocr-report artifact）"
+          exit 1
