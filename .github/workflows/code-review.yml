@@ -1,24 +1,40 @@
 name: 代码质量门禁（open-code-review）
 
-# 这个 workflow 存在的唯一理由：ocr 自己不会拦人。
-# ocr review 报出 critical 也 exit 0，所以「把 ocr 写进 CI」这件事本身不构成门禁。
-# 真正拦住的是 scripts/quality-gate.sh 里那层 severity 计数。
+# DONE-8 裁定 D3：只 pull_request + workflow_dispatch，去掉 push（push 只能事后报告、
+# 不能真拦，且每次合并重复计费 350K tokens）。
+# D4：结果写 ci-gate-reports 分支；仅回写 job 持 contents: write；commit 带 [skip ci]。
+# 门禁 job name 逐字固定为「ocr 质量门禁」——分支保护 required check 认的是 job name，
+# 不是 workflow name、不是文件名（r3-千问.md §3）。
 
 on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: 对比基线（仅 dispatch 时使用）
+        required: false
+        default: main
 
+# 顶层最小权限：只读。写权限只在 report job 内单独提权。
 permissions:
   contents: read
 
 jobs:
+  # ─────────────────────────────────────────────────────────────
+  # job 1：门禁（read）。name 必须与 required check 逐字一致，不得改。
+  # ─────────────────────────────────────────────────────────────
   ocr-gate:
     name: ocr 质量门禁
     runs-on: ubuntu-latest
-    # fork 来的 PR 取不到仓库 secret，跑起来必然失败，干脆不跑。
-    # 这样 reviewer 看到的是 "skipped"，不会被一个假绿灯骗过去。
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # fork PR 取不到 secret，跑起来必然失败，故不跑；dispatch 无 pull_request 对象，短路保证为真。
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    outputs:
+      verdict:   ${{ steps.gate.outputs.verdict }}
+      exit:      ${{ steps.gate.outputs.gate_exit }}
+      coverage:  ${{ steps.gate.outputs.coverage }}
+      blocked:   ${{ steps.gate.outputs.blocked }}
 
     env:
       OCR_PROVIDER: deepseek
@@ -40,7 +56,8 @@ jobs:
           node-version: 22
 
       - name: 装 open-code-review
-        run: npm install -g @alibaba-group/open-code-review@1.14.3
+        # --ignore-scripts：阻断被投毒包在安装期执行脚本偷走同 job 的 secret（D4 三条约束之一）。
+        run: npm install -g --ignore-scripts @alibaba-group/open-code-review@1.14.3
 
       - name: 确认门禁具备运行条件
         env:
@@ -56,12 +73,26 @@ jobs:
         id: gate
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          # 经 env 传入再在 shell 里引用，绝不把 ${{ }} 直接插进命令行（dispatch 输入是用户可控串）。
+          INPUT_BASE: ${{ inputs.base_ref || 'main' }}
         # 不用 continue-on-error 会中断后续上传 artifact，所以先接住再在最后统一拦住
         continue-on-error: true
         run: |
-          git fetch --no-tags origin \
-            "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
-          bash scripts/quality-gate.sh --from "origin/${{ github.base_ref }}"
+          BASE="${GITHUB_BASE_REF:-}"
+          if [ -z "$BASE" ]; then BASE="${INPUT_BASE}"; fi
+          # 白名单：base_ref 会被拼进 refspec，只允许 ref 名合法字符，挡住 ; $() 反引号等注入。
+          if ! printf '%s' "$BASE" | grep -qE '^[A-Za-z0-9._/-]+$'; then
+            echo "::error::非法 base_ref：${BASE}"; exit 2
+          fi
+          echo "▸ base=$BASE"
+          git fetch --no-tags origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+          set +e
+          bash scripts/quality-gate.sh --from "origin/${BASE}"
+          RC=$?
+          set -e
+          # 把真实退出码也写进 output：判定层 emit 只给 verdict/coverage/blocked，不给 exit。
+          echo "gate_exit=${RC}" >> "$GITHUB_OUTPUT"
+          exit "${RC}"
 
       - name: 把问题标到具体代码行
         if: always()
@@ -87,8 +118,191 @@ jobs:
           path: ocr-report.json
           if-no-files-found: warn
 
-      - name: 门禁不通过则阻断合并
-        if: steps.gate.outcome != 'success'
+      # 组装回写产物放在 read 权限侧：只解析 JSON 文本，绝不执行来自 PR 的任何脚本。
+      # 字段逐字对齐 r3-千问.md §2.1/§2.2，目录按裁定 D4 = ci-gate-reports/<run_id>/。
+      - name: 组装 meta.txt / report.json / index 行
+        id: pack
+        if: always()
+        env:
+          V_VERDICT:   ${{ steps.gate.outputs.verdict }}
+          V_EXIT:      ${{ steps.gate.outputs.gate_exit }}
+          V_COVERAGE:  ${{ steps.gate.outputs.coverage }}
+          V_BLOCKED:   ${{ steps.gate.outputs.blocked }}
+          V_RUN_ID:    ${{ github.run_id }}
+          V_SHA:       ${{ github.event.pull_request.head.sha || github.sha }}
+          V_REF:       ${{ github.ref }}
+          V_PR:        ${{ github.event.pull_request.number || '' }}
+          V_PROVIDER:  deepseek
+          V_TOOL:      open-code-review@1.14.3
+          V_CHECK:     ocr 质量门禁
         run: |
-          echo "::error::质量门禁未通过（详见上方日志与 ocr-report artifact）"
+          mkdir -p bundle
+          python3 - <<'PY'
+          import json, os, datetime
+          E = os.environ
+          rep_path = E.get("OCR_OUTPUT", "ocr-report.json")
+          try:
+              d = json.load(open(rep_path))
+          except Exception:
+              d = {}
+          summary  = d.get("summary") or {}
+          cov      = (d.get("manifest") or {}).get("coverage") or {}
+          comments = d.get("comments") or []
+          warns    = d.get("warnings") or []
+          findings = {}
+          for c in comments:
+              s = str((c.get("severity") or "unknown")).lower()
+              findings[s] = findings.get(s, 0) + 1
+          for k in ("critical", "high", "medium", "low"):
+              findings.setdefault(k, 0)
+
+          # fail-closed：判定层没 emit（脚本崩/没装 ocr）时，绝不能让空 verdict 流向 pass
+          verdict = (E.get("V_VERDICT") or "").strip() or "error"
+          allowed = {"pass", "blocked", "degraded", "na", "error"}
+          if verdict not in allowed:
+              verdict = "error"
+          raw_exit = (E.get("V_EXIT") or "").strip()
+          try:
+              exit_code = int(raw_exit)
+          except ValueError:
+              exit_code = 2
+          # 千问 §1 硬规则：仅 pass/na 出 0，其余必非 0。两者冲突时取更严的一侧。
+          if verdict in ("pass", "na"):
+              if exit_code != 0:
+                  verdict = "error"
+          elif exit_code == 0:
+              exit_code = 2
+
+          pr_raw = (E.get("V_PR") or "").strip()
+          pr = int(pr_raw) if pr_raw.isdigit() else None
+          ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          run_id = E.get("V_RUN_ID") or "local"
+          report = {
+              "run_id":      run_id,
+              "sha":         E.get("V_SHA") or "",
+              "ref":         E.get("V_REF") or "",
+              "pr_number":   pr,
+              "verdict":     verdict,
+              "exit":        exit_code,
+              "reviewable":  len(cov.get("selected") or []),
+              "coverage":    int(E.get("V_COVERAGE") or summary.get("files_reviewed") or 0),
+              "findings":    findings,
+              "warnings_hit": [str((w or {}).get("type") or "") for w in warns if (w or {}).get("type")],
+              "tokens_used": int(summary.get("total_tokens") or 0),
+              "provider":    E.get("V_PROVIDER") or "",
+              "tool":        E.get("V_TOOL") or "",
+              "check_name":  E.get("V_CHECK") or "",
+              "ts":          ts,
+          }
+          with open("bundle/report.json", "w", encoding="utf-8") as f:
+              json.dump(report, f, ensure_ascii=False)
+              f.write("\n")
+          with open("bundle/meta.txt", "w", encoding="utf-8") as f:
+              f.write("\n".join([
+                  f"run_id={run_id}",
+                  f"sha={report['sha']}",
+                  f"verdict={verdict}",
+                  f"exit={exit_code}",
+                  f"reviewable={report['reviewable']}",
+                  f"coverage={report['coverage']}",
+                  f"high={findings.get('high', 0)}",
+                  f"degraded={'true' if verdict == 'degraded' else 'false'}",
+                  f"pr={'' if pr is None else pr}",
+                  f"check={report['check_name']}",
+                  f"ts={ts}",
+              ]) + "\n")
+          # index.jsonl 一行一 run，字段取 report 的 run_id/sha/verdict/high/coverage/ts（§2.3）
+          with open("bundle/index.line", "w", encoding="utf-8") as f:
+              f.write(json.dumps({
+                  "run_id": run_id, "sha": report["sha"], "verdict": verdict,
+                  "high": findings.get("high", 0), "coverage": report["coverage"], "ts": ts,
+              }, ensure_ascii=False) + "\n")
+          print("::notice::组装完成 verdict=%s exit=%s reviewable=%s coverage=%s" %
+                (verdict, exit_code, report["reviewable"], report["coverage"]))
+          PY
+          cat bundle/meta.txt
+
+      - name: 上传回写包
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-report-bundle
+          path: bundle/
+          if-no-files-found: error
+
+      # 千问 §1 L19：绿/红由 verdict 决定，不由脚本裸 outcome 决定；verdict 缺失按 error 处理。
+      - name: 门禁不通过则阻断合并
+        if: always()
+        run: |
+          V="${{ steps.gate.outputs.verdict }}"
+          case "${V}" in
+            pass|na) echo "▸ 门禁放行：verdict=${V}"; exit 0 ;;
+            *) echo "::error::质量门禁未通过（verdict=${V:-<缺失>}，详见 ocr-report artifact）"; exit 1 ;;
+          esac
+
+  # ─────────────────────────────────────────────────────────────
+  # job 2：回写（唯一持 contents: write 的 job）
+  # 硬约束：不 checkout PR 代码、不执行任何来自 PR 的脚本，只搬运 artifact 文本。
+  # ─────────────────────────────────────────────────────────────
+  report:
+    name: 回写门禁结果
+    needs: ['ocr-gate']
+    # always()：门禁红/蓝都要留记录；但 fork PR（gate 被 skip）与 dispatch 外的跳过态不回写。
+    if: ${{ always() && needs['ocr-gate'].result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 下载回写包
+        uses: actions/download-artifact@v4
+        with:
+          name: gate-report-bundle
+          path: bundle
+
+      - name: 写 ci-gate-reports 分支并推送
+        env:
+          RUN_ID: ${{ github.run_id }}
+          REPO:   ${{ github.repository }}
+          TOKEN:  ${{ github.token }}
+        run: |
+          set -euo pipefail
+          DEST="ci-gate-reports/${RUN_ID}"
+          # 幂等：job re-run / 步骤重跑时 wb 可能残留，先清掉，否则 remote add 会报 already exists。
+          rm -rf wb
+          git init -q wb
+          cd wb
+          git config user.name  "ocr-gate-bot"
+          git config user.email "ocr-gate-bot@users.noreply.github.com"
+          # token 只进 remote URL，不回显、不写入任何被提交的文件（GH 会 mask，仍避免 echo）。
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${REPO}.git"
+          if git ls-remote --exit-code --heads origin ci-gate-reports >/dev/null 2>&1; then
+            git fetch -q --depth=50 origin ci-gate-reports
+            git checkout -q -B ci-gate-reports FETCH_HEAD
+          else
+            git checkout -q --orphan ci-gate-reports
+          fi
+          mkdir -p "${DEST}" ci-gate-reports
+          cp ../bundle/report.json "${DEST}/report.json"
+          cp ../bundle/meta.txt    "${DEST}/meta.txt"
+          # index.jsonl 追加（分支上已有则保留），去重同一 run_id 后追加本行
+          touch ci-gate-reports/index.jsonl
+          grep -v "\"run_id\": *\"${RUN_ID}\"" ci-gate-reports/index.jsonl > "${DEST}/../index.tmp" || true
+          mv "${DEST}/../index.tmp" ci-gate-reports/index.jsonl
+          cat ../bundle/index.line >> ci-gate-reports/index.jsonl
+          git add "ci-gate-reports/${RUN_ID}/report.json" "ci-gate-reports/${RUN_ID}/meta.txt" ci-gate-reports/index.jsonl
+          if git diff --cached --quiet; then
+            echo "▸ 无变更，跳过提交"; exit 0
+          fi
+          VERDICT=$(grep '^verdict=' ../bundle/meta.txt | cut -d= -f2)
+          git commit -q -m "gate: ${VERDICT} run ${RUN_ID} [skip ci]"
+          # 多 PR 并发写同一分支会 non-fast-forward：拉回 rebase 后重试，最多 3 次。
+          for i in 1 2 3; do
+            if git push -q origin HEAD:ci-gate-reports; then
+              echo "▸ 已推送 run=${RUN_ID} verdict=${VERDICT}"; exit 0
+            fi
+            echo "▸ push 冲突，rebase 后重试 ${i}/3"
+            git fetch -q --depth=50 origin ci-gate-reports || exit 1
+            git rebase -q FETCH_HEAD || { git rebase --abort || true; exit 1; }
+          done
+          echo "::error::回写失败（3 次重试后仍冲突）；门禁结论以 job「ocr 质量门禁」为准，不受本 job 影响"
           exit 1

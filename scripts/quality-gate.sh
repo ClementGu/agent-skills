@@ -158,14 +158,31 @@ if blocking:
     emit(verdict="blocked", coverage=str(files_reviewed), blocked=str(len(blocking)))
     sys.exit(1)
 
-if status == "skipped" or (files_reviewed == 0 and not comments):
+# ── D2（DONE-8 裁定）：预算截断且无阻断 → 没审完，不是通过，也不是代码有问题
+warn_types = {str((w or {}).get("type") or "") for w in (d.get("warnings") or [])}
+if "review_limit_reached" in warn_types:
     print("")
-    print("⚠️  COVERAGE=0 —— 这次没有任何文件进入评审。")
-    print("    这不是「通过」，是「没审」。ocr 只认代码扩展名")
-    print("    实测它审 .sh / .yml / .json（连报表自己都会被审），但 markdown 一律被过滤。")
-    print("    如果这次改动本来就只有文档，可以接受；否则说明门禁在空转。")
-    emit(verdict="not-covered", coverage="0", blocked="0")
-    sys.exit(0)
+    print("✗ DEGRADED —— ocr 触到 token 预算上限，评审没跑完。")
+    print(f"    已审 {files_reviewed} 个文件后截断；缩小 diff 或提高 OCR_MAX_TOKENS 后重跑。")
+    print("    这不是「通过」，也不是「代码有问题」——是「没审完」。")
+    emit(verdict="degraded", coverage=str(files_reviewed), blocked="0")
+    sys.exit(2)
+
+# ── D1（DONE-8 裁定）：三态，以 manifest.coverage.selected 为「可审文件数」分档
+cov = (d.get("manifest") or {}).get("coverage") or {}
+reviewable = len(cov.get("selected") or [])
+if status == "skipped" or (files_reviewed == 0 and not comments):
+    if reviewable == 0:
+        print("")
+        print("○ NA —— 本次改动没有任何可审文件（selected 为空），按预期豁免。")
+        print("    既不是「通过」，也不是「失败」；纯文档 PR 走这一档。")
+        emit(verdict="na", coverage="0", blocked="0")
+        sys.exit(0)
+    print("")
+    print(f"✗ ERROR —— 有 {reviewable} 个可审文件，却一个都没审成。")
+    print("    该审没审到，不能当通过：门禁在这里必须红。")
+    emit(verdict="error", coverage="0", blocked="unknown")
+    sys.exit(2)
 
 
 print("")
