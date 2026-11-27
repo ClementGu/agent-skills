@@ -109,7 +109,7 @@ jobs:
         run: |
           # 从第一行起就留痕：CI 上任何提前失败都必须能在 gate.log 里看到原因。
           exec > >(tee gate.log) 2>&1
-          set -x
+          # 不开 set -x：这份日志会 commit 进 ci-gate-reports 分支，GH 的日志密钥屏蔽对已提交文件无效（ocr 第 9 跑 high/security）。
           BASE="${GITHUB_BASE_REF:-}"
           if [ -z "$BASE" ]; then BASE="${INPUT_BASE}"; fi
           # 白名单：base_ref 会被拼进 refspec，只允许 ref 名合法字符，挡住 ; $() 反引号等注入。
@@ -132,6 +132,11 @@ jobs:
           # 全量留痕：CI 上出错时日志不进 artifact，无法回读，故 tee 到 gate.log 随回写包一起带走。
           bash /tmp/gate-base.sh --from "origin/${BASE}"
           RC=$?
+          # 双保险：万一 ocr 或某条命令把 key 打到输出里，落分支前先抹掉。
+          if [ -n "${DEEPSEEK_API_KEY:-}" ]; then
+            sed -i "s|${DEEPSEEK_API_KEY}|***MASKED***|g" gate.log 2>/dev/null || true
+            grep -q "${DEEPSEEK_API_KEY}" gate.log 2>/dev/null && echo "::error::gate.log 仍含密钥，拒绝上传" && exit 2
+          fi
           set -e
           # 把真实退出码也写进 output：判定层 emit 只给 verdict/coverage/blocked，不给 exit。
           echo "gate_exit=${RC}" >> "$GITHUB_OUTPUT"
