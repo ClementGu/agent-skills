@@ -57,8 +57,12 @@ jobs:
           node-version: 22
 
       - name: 装 open-code-review
-        # --ignore-scripts：阻断被投毒包在安装期执行脚本偷走同 job 的 secret（D4 三条约束之一）。
-        run: npm install -g --ignore-scripts @alibaba-group/open-code-review@1.14.3
+        # 必须允许 postinstall：ocr 的二进制靠安装脚本下载，--ignore-scripts 会装出「有命令没二进制」（2026-11-27 run 45922135778 实测 rc=127）。
+        # 供应链风险的补偿：版本钉死 1.14.3 + 本 step 环境里没有任何 secret（key 只在需要它的 step 注入）。
+        run: |
+          npm install -g @alibaba-group/open-code-review@1.14.3
+          command -v ocr || { echo "::error::安装完成但 ocr 不在 PATH"; exit 1; }
+          ocr --version || { echo "::error::ocr 存在但无法执行"; exit 1; }
 
       - name: 确认门禁具备运行条件
         env:
