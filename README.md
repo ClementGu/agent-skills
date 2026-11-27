@@ -128,3 +128,5 @@ git add -A
 git commit -m "描述改了什么"
 git push
 ```
+
+<!-- md-only NA 验收样例：本次改动只含文档，ocr 不覆盖，应判 na 而不是通过或失败 -->
