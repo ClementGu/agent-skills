@@ -99,8 +99,9 @@ jobs:
           fi
           echo "▸ 判定脚本来自 origin/${BASE}"
           set +e
-          bash /tmp/gate-base.sh --from "origin/${BASE}"
-          RC=$?
+          # 全量留痕：CI 上出错时日志不进 artifact，无法回读，故 tee 到 gate.log 随回写包一起带走。
+          bash /tmp/gate-base.sh --from "origin/${BASE}" 2>&1 | tee gate.log
+          RC=${PIPESTATUS[0]}
           set -e
           # 把真实退出码也写进 output：判定层 emit 只给 verdict/coverage/blocked，不给 exit。
           echo "gate_exit=${RC}" >> "$GITHUB_OUTPUT"
@@ -149,6 +150,9 @@ jobs:
           V_CHECK:     ocr 质量门禁
         run: |
           mkdir -p bundle
+          # 诊断留痕：门禁日志 + 关键环境（secrets 已被 GH 自动 mask），方便事后不用 gh 也能查因。
+          cp gate.log bundle/gate.log 2>/dev/null || echo "(no gate.log)" > bundle/gate.log
+          { echo "event=${GITHUB_EVENT_NAME}"; echo "base_ref=${GITHUB_BASE_REF}"; echo "head_sha=${GITHUB_SHA}"; echo "ocr_bin=$(command -v ocr || echo MISSING)"; echo "report_exists=$([ -f "${OCR_OUTPUT:-ocr-report.json}" ] && echo yes || echo no)"; } > bundle/diag.txt
           python3 - <<'PY'
           import json, os, datetime
           E = os.environ
@@ -306,12 +310,14 @@ jobs:
           mkdir -p "${DEST}" ci-gate-reports
           cp ../bundle/report.json "${DEST}/report.json"
           cp ../bundle/meta.txt    "${DEST}/meta.txt"
+          cp ../bundle/gate.log    "${DEST}/gate.log" 2>/dev/null || true
+          cp ../bundle/diag.txt    "${DEST}/diag.txt" 2>/dev/null || true
           # index.jsonl 追加（分支上已有则保留），去重同一 run_id 后追加本行
           touch ci-gate-reports/index.jsonl
           grep -v "\"run_id\": *\"${RUN_ID}\"" ci-gate-reports/index.jsonl > "${DEST}/../index.tmp" || true
           mv "${DEST}/../index.tmp" ci-gate-reports/index.jsonl
           cat ../bundle/index.line >> ci-gate-reports/index.jsonl
-          git add "ci-gate-reports/${RUN_ID}/report.json" "ci-gate-reports/${RUN_ID}/meta.txt" ci-gate-reports/index.jsonl
+          git add -A ci-gate-reports
           if git diff --cached --quiet; then
             echo "▸ 无变更，跳过提交"; exit 0
           fi
