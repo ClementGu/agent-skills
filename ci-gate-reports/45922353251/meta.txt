@@ -1,0 +1,16 @@
+run_id=45922353251
+sha=449964310238a529dff715d95304bbf9d3f31b13
+verdict=error
+exit=2
+reviewable=0
+coverage=0
+high=0
+degraded=false
+pr=1
+check=ocr 质量门禁
+trigger=pull_request
+conclusion=failure
+files_reviewed=0
+run_url=https://github.com/ClementGu/agent-skills/actions/runs/45922353251
+audit_only=false
+ts=2026-11-27T01:24:14Z
