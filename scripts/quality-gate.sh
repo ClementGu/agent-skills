@@ -170,7 +170,14 @@ if reviewable == 0 and (status == "skipped" or (files_reviewed == 0 and not comm
 
 # ── D2（DONE-8 裁定）：预算截断且无阻断 → 没审完，不是通过，也不是代码有问题
 warn_types = {str((w or {}).get("type") or "") for w in (d.get("warnings") or [])}
-if "review_limit_reached" in warn_types:
+# ocr 实测（第 7 跑）：只看 warning 类型太脆——改名/静默截断就漏判。补两条独立信号：
+# ① status 不是 complete/skipped（incomplete/partial 一类）；② 实际用量已顶到预算。
+_budget = int(os.environ.get("OCR_MAX_TOKENS") or 0)
+_tokens = int(summary.get("total_tokens") or 0)
+_truncated = ("review_limit_reached" in warn_types
+              or status in ("incomplete", "partial")
+              or (_budget > 0 and _tokens >= _budget))
+if _truncated:
     print("")
     print("✗ DEGRADED —— ocr 触到 token 预算上限，评审没跑完。")
     print(f"    已审 {files_reviewed} 个文件后截断；缩小 diff 或提高 OCR_MAX_TOKENS 后重跑。")

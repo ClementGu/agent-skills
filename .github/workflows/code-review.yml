@@ -56,8 +56,12 @@ jobs:
         with:
           node-version: 22
 
-      # 安装不再单独成步：npm 全局装 + 跨 step 的 PATH 在 runner 上不可靠（run 45922467451 实测 装完这一步 ocr 能跑，下一步就找不到）。
-      # 改为在「跑门禁」同一步里本地装、显式路径调用，失败也在 gate.log 里。
+      - name: 本地安装 open-code-review（无 secret）
+        # 单独成步且本步没有任何 secret：ocr 的 postinstall 会下载二进制，不能让它跑在有 key 的环境里（ocr 第 7 跑实测 high/security）。
+        # 装到仓库本地 node_modules，跑门禁步用显式路径调用，不依赖全局 prefix（run 45922467451 实测全局装跨 step 会丢）。
+        run: |
+          npm install --no-save --no-audit --no-fund @alibaba-group/open-code-review@1.14.3
+          ./node_modules/.bin/ocr --version
 
       - name: 确认门禁具备运行条件
         env:
@@ -110,10 +114,9 @@ jobs:
           fi
           echo "▸ base=$BASE"
           git fetch --no-tags origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
-          # 本地安装（同一步内），显式路径调用，不依赖全局 prefix 与跨 step 的 PATH。
-          npm install --no-save --no-audit --no-fund @alibaba-group/open-code-review@1.14.3 || { echo "::error::ocr 安装失败"; exit 2; }
+          # 二进制由上一步装进仓库本地，这里只把它放到 PATH 前面；不再让本步（有 key）执行任何安装。
           export PATH="$PWD/node_modules/.bin:$PATH"
-          ./node_modules/.bin/ocr --version || { echo "::error::ocr 装上了但跑不起来"; exit 2; }
+          ./node_modules/.bin/ocr --version || { echo "::error::ocr 不可用，无法评审"; exit 2; }
           # r4-workbuddy C4：PR 下 checkout 的是 merge commit，直接跑 scripts/ 等于让被审者自带判据。
           # 只取 base 分支上的判定脚本到 /tmp 执行；取不到就判红，绝不回退到 PR 里的副本。
           if ! git show "origin/${BASE}:scripts/quality-gate.sh" > /tmp/gate-base.sh 2>/dev/null; then
@@ -281,7 +284,8 @@ jobs:
         run: |
           # r4-workbuddy C3：只看 verdict 会被「emit pass + exit≠0」骗成绿灯，必须与真实退出码交叉验证。
           V="${{ steps.gate.outputs.verdict }}"
-          E="${{ steps.gate.outputs.exit }}"
+          # ocr 实测（第 7 跑）：这里原来写 outputs.exit，但该 step 只写 gate_exit，取值恒为空。
+          E="${{ steps.gate.outputs.gate_exit }}"
           case "${V}" in
             pass|na)
               if [ "${E}" = "0" ]; then echo "▸ 门禁放行：verdict=${V} exit=0"; exit 0; fi
