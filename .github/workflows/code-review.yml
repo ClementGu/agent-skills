@@ -56,13 +56,8 @@ jobs:
         with:
           node-version: 22
 
-      - name: 装 open-code-review
-        # 必须允许 postinstall：ocr 的二进制靠安装脚本下载，--ignore-scripts 会装出「有命令没二进制」（2026-11-27 run 45922135778 实测 rc=127）。
-        # 供应链风险的补偿：版本钉死 1.14.3 + 本 step 环境里没有任何 secret（key 只在需要它的 step 注入）。
-        run: |
-          npm install -g @alibaba-group/open-code-review@1.14.3
-          command -v ocr || { echo "::error::安装完成但 ocr 不在 PATH"; exit 1; }
-          ocr --version || { echo "::error::ocr 存在但无法执行"; exit 1; }
+      # 安装不再单独成步：npm 全局装 + 跨 step 的 PATH 在 runner 上不可靠（run 45922467451 实测 装完这一步 ocr 能跑，下一步就找不到）。
+      # 改为在「跑门禁」同一步里本地装、显式路径调用，失败也在 gate.log 里。
 
       - name: 确认门禁具备运行条件
         env:
@@ -115,6 +110,10 @@ jobs:
           fi
           echo "▸ base=$BASE"
           git fetch --no-tags origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+          # 本地安装（同一步内），显式路径调用，不依赖全局 prefix 与跨 step 的 PATH。
+          npm install --no-save --no-audit --no-fund @alibaba-group/open-code-review@1.14.3 || { echo "::error::ocr 安装失败"; exit 2; }
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          ./node_modules/.bin/ocr --version || { echo "::error::ocr 装上了但跑不起来"; exit 2; }
           # r4-workbuddy C4：PR 下 checkout 的是 merge commit，直接跑 scripts/ 等于让被审者自带判据。
           # 只取 base 分支上的判定脚本到 /tmp 执行；取不到就判红，绝不回退到 PR 里的副本。
           if ! git show "origin/${BASE}:scripts/quality-gate.sh" > /tmp/gate-base.sh 2>/dev/null; then
