@@ -104,6 +104,9 @@ jobs:
         # 不用 continue-on-error 会中断后续上传 artifact，所以先接住再在最后统一拦住
         continue-on-error: true
         run: |
+          # 从第一行起就留痕：CI 上任何提前失败都必须能在 gate.log 里看到原因。
+          exec > >(tee gate.log) 2>&1
+          set -x
           BASE="${GITHUB_BASE_REF:-}"
           if [ -z "$BASE" ]; then BASE="${INPUT_BASE}"; fi
           # 白名单：base_ref 会被拼进 refspec，只允许 ref 名合法字符，挡住 ; $() 反引号等注入。
@@ -121,8 +124,8 @@ jobs:
           echo "▸ 判定脚本来自 origin/${BASE}"
           set +e
           # 全量留痕：CI 上出错时日志不进 artifact，无法回读，故 tee 到 gate.log 随回写包一起带走。
-          bash /tmp/gate-base.sh --from "origin/${BASE}" 2>&1 | tee gate.log
-          RC=${PIPESTATUS[0]}
+          bash /tmp/gate-base.sh --from "origin/${BASE}"
+          RC=$?
           set -e
           # 把真实退出码也写进 output：判定层 emit 只给 verdict/coverage/blocked，不给 exit。
           echo "gate_exit=${RC}" >> "$GITHUB_OUTPUT"
