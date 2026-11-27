@@ -253,7 +253,8 @@ jobs:
                   f"pr={'' if pr is None else pr}",
                   f"check={report['check_name']}",
                   f"trigger={os.environ.get('GITHUB_EVENT_NAME','')}",
-                  f"conclusion={'success' if exit_code == 0 else ('blocked' if exit_code == 1 else 'failure')}",
+                  # GitHub check 的 conclusion 词表只有 success/failure/neutral/...，「blocked」不是合法值，验收脚本按 failure 认。
+                  f"conclusion={'success' if exit_code == 0 else 'failure'}",
                   f"files_reviewed={report['coverage']}",
                   f"run_url={os.environ.get('GITHUB_SERVER_URL','')}/{os.environ.get('GITHUB_REPOSITORY','')}/actions/runs/{run_id}",
                   f"audit_only=false",
