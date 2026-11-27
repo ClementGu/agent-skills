@@ -1,0 +1,133 @@
++ BASE=main
++ '[' -z main ']'
++ printf %s main
++ grep -qE '^[A-Za-z0-9._/-]+$'
++ echo '▸ base=main'
+▸ base=main
++ git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
++ export PATH=/home/runner/work/agent-skills/agent-skills/node_modules/.bin:/opt/hostedtoolcache/node/22.23.5/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ PATH=/home/runner/work/agent-skills/agent-skills/node_modules/.bin:/opt/hostedtoolcache/node/22.23.5/x64/bin:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin
++ ./node_modules/.bin/ocr --version
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
++ git show origin/main:scripts/quality-gate.sh
++ echo '▸ 判定脚本来自 origin/main'
+▸ 判定脚本来自 origin/main
++ set +e
++ bash /tmp/gate-base.sh --from origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 6 file(s) changed, reviewing 6 in /home/runner/work/agent-skills/agent-skills
+[ocr] estimated cost: ~6 file(s), est. 195K input + 32K output ≈ 227K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 800K (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group ".gitignore" (1 file(s), max 1 lines, total 1 lines)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=node_modules
+[ocr]   ✔ code_search (4ms)
+[ocr] Round 1/2 added no new findings for group ".gitignore"; stopping early
+[ocr] Plan completed for group "tests/acceptance-check.sh,tests/gate-verdict-test-qianwen.sh,tests/gate-verdict-test.sh"
+[ocr]   ▶ code_search search_text=PYCODE file_patterns=[scripts/quality-gate.sh]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=Authorization: Bearer file_patterns=[tests/acceptance-check.sh]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=80 end_line=211
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=conclusion=
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=verdict=blocked
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=tests/
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=acceptance-check|gate-verdict-test
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read start_line=40 end_line=70 file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read start_line=1 end_line=80 file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr] Plan completed for group ".github/workflows/code-review.yml,scripts/quality-gate.sh"
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=not-covered
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=coverage file_patterns=[scripts/ tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=package.json
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=selected
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ code_search search_text=manifest
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read file_path=tests/gate-verdict-test.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/gate-verdict-test-qianwen.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh side=new
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh side=new
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=files_reviewed
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=.md
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml side=new
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=gate-verdict-test|acceptance-check use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=tests/ file_patterns=[*.yml *.yaml *.sh Makefile *.md]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=ocr-report|open-code-review|ocr review use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=OCR_MAX_TOKENS|--max-tokens-budget
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=假阳
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=03-裁定-DONE8
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/gate-verdict-test.sh
+[ocr]   ✔ file_read (2ms)
+[ocr] Token budget exceeded (used 818072 > budget 800000) for .github/workflows/code-review.yml,scripts/quality-gate.sh.
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=6  comments=25
+severity: high=3, low=4, medium=18
+tokens=868083  elapsed=5m45s
+
+✗ 存在 3 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/bug] tests/acceptance-check.sh:44  V2a can never pass: the only producer of `meta.txt` (`.github/workflows/code-review.yml`, 组装 meta.txt step) writes `conclusion={'success' if exit_code == 0 else ('blocked' if exit_
+   [high/bug] tests/acceptance-check.sh:64  `protected=true` does not prove that the required check「ocr 质量门禁」is enforced. A branch can be protected with no required status checks (or with `enforce_admins` off), so V2b report
+   [high/security] .github/workflows/code-review.yml:63  `npm install` runs inside the PR-controlled workspace (`actions/checkout` checked out the PR merge commit) and npm executes project lifecycle hooks. The repo has no root `package.j
+verdict=blocked
+coverage=6
+blocked=3
+────────────────────────────────────────────────────────
+门禁结论：exit 1
++ RC=1
++ set -e
++ echo gate_exit=1
++ exit 1
