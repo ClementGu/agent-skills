@@ -158,6 +158,16 @@ if blocking:
     emit(verdict="blocked", coverage=str(files_reviewed), blocked=str(len(blocking)))
     sys.exit(1)
 
+# ── D1a（r4-豆包 实测修正）：先判「无可审文件」——否则 D2 截断会把纯文档 PR 误红
+cov = (d.get("manifest") or {}).get("coverage") or {}
+reviewable = len(cov.get("selected") or [])
+if reviewable == 0 and (status == "skipped" or (files_reviewed == 0 and not comments)):
+    print("")
+    print("○ NA —— 本次改动没有任何可审文件（selected 为空），按预期豁免。")
+    print("    既不是「通过」，也不是「失败」；纯文档 PR 走这一档。")
+    emit(verdict="na", coverage="0", blocked="0")
+    sys.exit(0)
+
 # ── D2（DONE-8 裁定）：预算截断且无阻断 → 没审完，不是通过，也不是代码有问题
 warn_types = {str((w or {}).get("type") or "") for w in (d.get("warnings") or [])}
 if "review_limit_reached" in warn_types:

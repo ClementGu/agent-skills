@@ -28,8 +28,9 @@ jobs:
   ocr-gate:
     name: ocr 质量门禁
     runs-on: ubuntu-latest
-    # fork PR 取不到 secret，跑起来必然失败，故不跑；dispatch 无 pull_request 对象，短路保证为真。
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    # r4-workbuddy C5：skipped 的 required check 在 GH 上不算阻断，fork PR 若短路就等于无人拦。
+    # 改为「fork 也跑，但在装任何东西之前显式判红」——fail-closed，不静默放行。
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' }}
     outputs:
       verdict:   ${{ steps.gate.outputs.verdict }}
       exit:      ${{ steps.gate.outputs.gate_exit }}
@@ -63,6 +64,10 @@ jobs:
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ "${{ github.event.pull_request.head.repo.full_name }}" != "${{ github.repository }}" ]; then
+            echo "::error::fork PR：拿不到仓库 secret，无法验证。按 fail-closed 判红——请由维护者用同仓分支重提，或人工 review 后 admin 合并。"
+            exit 1
+          fi
           if [ -z "${DEEPSEEK_API_KEY}" ]; then
             echo "::error::仓库没有配置 DEEPSEEK_API_KEY，门禁无法执行。请在 Settings → Secrets 添加。"
             exit 1
@@ -86,8 +91,15 @@ jobs:
           fi
           echo "▸ base=$BASE"
           git fetch --no-tags origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
+          # r4-workbuddy C4：PR 下 checkout 的是 merge commit，直接跑 scripts/ 等于让被审者自带判据。
+          # 只取 base 分支上的判定脚本到 /tmp 执行；取不到就判红，绝不回退到 PR 里的副本。
+          if ! git show "origin/${BASE}:scripts/quality-gate.sh" > /tmp/gate-base.sh 2>/dev/null; then
+            echo "::error::base 分支上没有 scripts/quality-gate.sh，无法用可信判据评审。"
+            exit 2
+          fi
+          echo "▸ 判定脚本来自 origin/${BASE}"
           set +e
-          bash scripts/quality-gate.sh --from "origin/${BASE}"
+          bash /tmp/gate-base.sh --from "origin/${BASE}"
           RC=$?
           set -e
           # 把真实退出码也写进 output：判定层 emit 只给 verdict/coverage/blocked，不给 exit。
@@ -209,6 +221,11 @@ jobs:
                   f"degraded={'true' if verdict == 'degraded' else 'false'}",
                   f"pr={'' if pr is None else pr}",
                   f"check={report['check_name']}",
+                  f"trigger={os.environ.get('GITHUB_EVENT_NAME','')}",
+                  f"conclusion={'success' if exit_code == 0 else ('blocked' if exit_code == 1 else 'failure')}",
+                  f"files_reviewed={report['coverage']}",
+                  f"run_url={os.environ.get('GITHUB_SERVER_URL','')}/{os.environ.get('GITHUB_REPOSITORY','')}/actions/runs/{run_id}",
+                  f"audit_only=false",
                   f"ts={ts}",
               ]) + "\n")
           # index.jsonl 一行一 run，字段取 report 的 run_id/sha/verdict/high/coverage/ts（§2.3）
@@ -234,10 +251,15 @@ jobs:
       - name: 门禁不通过则阻断合并
         if: always()
         run: |
+          # r4-workbuddy C3：只看 verdict 会被「emit pass + exit≠0」骗成绿灯，必须与真实退出码交叉验证。
           V="${{ steps.gate.outputs.verdict }}"
+          E="${{ steps.gate.outputs.exit }}"
           case "${V}" in
-            pass|na) echo "▸ 门禁放行：verdict=${V}"; exit 0 ;;
-            *) echo "::error::质量门禁未通过（verdict=${V:-<缺失>}，详见 ocr-report artifact）"; exit 1 ;;
+            pass|na)
+              if [ "${E}" = "0" ]; then echo "▸ 门禁放行：verdict=${V} exit=0"; exit 0; fi
+              echo "::error::门禁结论与退出码劈裂：verdict=${V} 但 exit=${E:-<缺失>}，按未通过处理。"
+              exit 1 ;;
+            *) echo "::error::质量门禁未通过（verdict=${V:-<缺失>} exit=${E:-<缺失>}，详见 ocr-report artifact）"; exit 1 ;;
           esac
 
   # ─────────────────────────────────────────────────────────────

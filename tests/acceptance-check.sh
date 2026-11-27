@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# acceptance-check.sh —— T-8 / DONE-8 验收五条机器判据（03-裁定-DONE8.md D5）
+# acceptance-check.sh v2 —— T-8 / DONE-8 验收五条机器判据（03-裁定-DONE8.md D5）
+# v2 变更（r4-AutoClaw.md 互检结论）：
+#   1 退出码三态：0=五条全 PASS；1=有 FAIL（验收未通过）；2=无 FAIL 但有 PENDING（验收未完成，不算通过）。
+#     v1 在「无 token → V2b PENDING」时仍 exit 0，调用方若把 exit 0 当「通过」= 没跑/没配也绿灯（P0 漏洞已堵）。
+#   2 V2a/V3/V4 一律要求 trigger=pull_request：push 审计 run（D3 兜底）即使忘标 audit_only 也进不了验收（P0 漏洞已堵）。
+#   3 V2b 网络不可达/超时/缺 jq → PENDING（不是 FAIL）：网络被拦 ≠ 分支保护缺失。
+#   4 台账机读段按 run 去重（契约 v2：<!-- run=<id> tp=N fp=M -->）；旧格式（无 run=）按整行去重，防重复计数。
+#   5 边界声明（脚本不覆盖，见 r4-AutoClaw.md）：G5 sha 对账、meta.txt 伪造（ci-gate-reports 分支写权=能伪造证据）。
 #
-# 依赖：git（SSH 通道，r1-千问.md L13 已实测）、jq（仅 GH_TOKEN 分支用）、python3；不依赖 gh 与 api.github.com。
+# 依赖：git（SSH 通道）、python3；GH_TOKEN 分支另需 curl+jq。不依赖 gh。
 # 用法：bash tests/acceptance-check.sh
-#   逐项输出 PASS/FAIL/PENDING；退出码 0=无 FAIL，1=有 FAIL。
-# 判据读取的字段（meta.txt，键=值 行式；字段规范以千问 r3 交付为准，若有出入以其为准改判据）：
+# 判据读取的 meta.txt 字段（键=值 行式；字段规范以千问 r3 为准，命名不同改 grep 键名即可）：
 #   trigger / verdict / conclusion / files_reviewed / reviewable / sha / run_id / run_url / audit_only
-# 布局兼容：裁定书 D4 字面路径=分支内含同名目录（FETCH_HEAD:ci-gate-reports/<run_id>/meta.txt）；
-#   变体=run 目录在分支根。两者都支持。
-# 台账机读段：每行尾 <!-- tp=真阳数 fp=假阳数 -->（V5 汇总依据；路径用 LEDGER_PATH 传入）。
 
 set -uo pipefail
 cd "$(dirname "$0")/.."   # 仓库根
@@ -16,7 +19,7 @@ cd "$(dirname "$0")/.."   # 仓库根
 P=0; F=0; D=0
 ok()  { echo "PASS $1  $2"; P=$((P+1)); }
 bad() { echo "FAIL $1  $2"; F=$((F+1)); }
-pen() { echo "PENDING $1  $2（不计失败）"; D=$((D+1)); }
+pen() { echo "PENDING $1  $2（不计失败，但验收未完成）"; D=$((D+1)); }
 
 if ! git fetch -q origin ci-gate-reports --depth=1 2>/dev/null; then
   bad V1 "ci-gate-reports 分支不存在或无法 fetch——回写 job 未落地（workbuddy r3 第2项）"
@@ -24,7 +27,7 @@ if ! git fetch -q origin ci-gate-reports --depth=1 2>/dev/null; then
   F=4; P=0
 else
   V1=0; V2=0; V3=0; V4=0
-  # 布局探测：优先裁定书字面（分支内含 ci-gate-reports/ 目录），回退分支根
+  # 布局探测：分支内含同名目录（裁定书 D4 字面）→ 优先；否则 run 目录在分支根
   if git cat-file -e "FETCH_HEAD:ci-gate-reports/ci-gate-reports" 2>/dev/null; then
     BASE="ci-gate-reports/ci-gate-reports"
   else
@@ -34,49 +37,73 @@ else
   for r in $RUNS; do
     m=$(git show "FETCH_HEAD:$BASE/$r/meta.txt" 2>/dev/null) || continue
     g() { printf '%s\n' "$m" | grep -E "^$1=" | head -1 | cut -d= -f2-; }
-    # D3 兜底：AUDIT_ONLY 运行不构成任何门禁验收证据
-    [ "$(g audit_only)" = "true" ] && continue
+    [ "$(g audit_only)" = "true" ] && continue            # D3 兜底：显式审计 run 不算证据
+    # v2：验收证据只认 PR 门禁运行；push/手动 run 无论是否标 audit_only 都不进验收
+    [ "$(g trigger)" = "pull_request" ] || continue
     [ "$(g trigger)" = "pull_request" ] && V1=1
     [ "$(g verdict)" = "blocked" ] && [ "$(g conclusion)" = "failure" ] && V2=1
     [ "$(g verdict)" = "pass" ] && [ "$(g conclusion)" = "success" ] && V3=1
     [ "$(g verdict)" = "na" ] && [ "$(g files_reviewed)" = "0" ] && [ "$(g reviewable)" = "0" ] && V4=1
   done
   [ "$V1" = 1 ] && ok V1 "存在 trigger=pull_request 的真实运行（D5-1）" || bad V1 "无真实 PR 触发记录（D5-1）"
-  [ "$V2" = 1 ] && ok V2a "存在 verdict=blocked 且 conclusion=failure 的运行（D5-2 前半）" || bad V2a "无阻断红例（D5-2 前半）"
-  [ "$V3" = 1 ] && ok V3 "存在 verdict=pass 且 conclusion=success 的运行（D5-3）" || bad V3 "无干净绿例（D5-3）"
-  [ "$V4" = 1 ] && ok V4 "存在 verdict=na（files_reviewed=0, reviewable=0）的运行（D5-4）" || bad V4 "无纯 md NA 例（D5-4）"
+  [ "$V2" = 1 ] && ok V2a "存在 PR 运行 verdict=blocked 且 conclusion=failure（D5-2 前半）" || bad V2a "无阻断红例（D5-2 前半）"
+  [ "$V3" = 1 ] && ok V3 "存在 PR 运行 verdict=pass 且 conclusion=success（D5-3）" || bad V3 "无干净绿例（D5-3）"
+  [ "$V4" = 1 ] && ok V4 "存在 PR 运行 verdict=na（files_reviewed=0, reviewable=0）（D5-4）" || bad V4 "无纯 md NA 例（D5-4）"
 fi
 
-# V2b 分支保护（D5-2 后半「不可合并」的服务端证明）：需 token 或 owner 界面代读
-if [ -n "${GH_TOKEN:-}" ]; then
-  prot=$(curl -s -H "Authorization: Bearer ${GH_TOKEN}" \
-    "https://api.github.com/repos/${GITHUB_REPO:-ClementGu/agent-skills}/branches/main" \
-    | jq -r '.protected // "error"' 2>/dev/null)
-  [ "$prot" = "true" ] && ok V2b "branches/main protected=true（不可合并由服务端保证）" || bad V2b "protected=$prot（期望 true）"
+# V2b 分支保护（D5-2 后半）：token 可查；网络不可达/缺工具 → PENDING，不误报 FAIL
+if [ -z "${GH_TOKEN:-}" ]; then
+  pen V2b "无 GH_TOKEN：owner 在 Settings→Branches 核对 main require check=「ocr 质量门禁」（逐字一致，见千问 r3）"
+elif ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+  pen V2b "缺 curl/jq，无法机查分支保护"
 else
-  pen V2b "无 GH_TOKEN：owner 在 Settings→Branches 核对 main require check=「ocr 质量门禁」（名称逐字一致，见千问 r3）"
+  prot=$(curl -s --max-time 10 -H "Authorization: Bearer ${GH_TOKEN}" \
+    "https://api.github.com/repos/${GITHUB_REPO:-ClementGu/agent-skills}/branches/main" 2>/dev/null \
+    | jq -r '.protected // "unreachable"' 2>/dev/null)
+  case "$prot" in
+    true)          ok V2b "branches/main protected=true（不可合并由服务端保证）" ;;
+    false)         bad V2b "protected=false——分支保护未配置（D5-2 后半不满足）" ;;
+    unreachable)   pen V2b "api.github.com 不可达（本机被拦/超时）——请 owner 界面核对，不作为 FAIL" ;;
+    *)             pen V2b "api 响应异常，无法机查" ;;
+  esac
 fi
 
-# V5 假阳率台账（D5-5）：机读段存在且可汇总
+# V5 假阳率台账（D5-5）：机读段按 run 去重后汇总
 LEDGER="${LEDGER_PATH:-02-台账.md}"
 if [ -f "$LEDGER" ]; then
   s=$(python3 - "$LEDGER" <<'PY'
 import re, sys
 t = open(sys.argv[1]).read()
-pairs = [(int(a), int(b)) for a, b in re.findall(r'<!--\s*tp=(\d+)\s+fp=(\d+)\s*-->', t)]
-tp = sum(p[0] for p in pairs); fp = sum(p[1] for p in pairs)
-print(f"{tp} {fp}" if pairs else "")
+agg = {}                      # v2：按 run 去重
+legacy = 0                    # 旧格式（无 run=）无法查重，只警告不静默
+for m in re.finditer(r'<!--\s*(?:run=(\S+)\s+)?tp=(\d+)\s+fp=(\d+)\s*-->', t):
+    tp, fp = int(m.group(2)), int(m.group(3))
+    if m.group(1):
+        agg[m.group(1)] = (tp, fp)          # 同 run 后行覆盖前行
+    else:
+        legacy += 1
+        agg[f"__legacy{legacy}"] = (tp, fp)  # 旧行各自计入（信息不足以去重）
+tp = sum(v[0] for v in agg.values()); fp = sum(v[1] for v in agg.values())
+print(f"{tp} {fp} {legacy}" if agg else "")
 PY
 )
   if [ -n "$s" ]; then
-    ok V5 "台账机读段汇总：$(echo "$s" | awk '{printf "真阳=%d 假阳=%d 假阳率=%.0f%%", $1, $2, 100*$2/($1+$2)}')"
+    vals=$(echo "$s" | awk '{printf "真阳=%d 假阳=%d 假阳率=%.0f%%", $1, $2, 100*$2/($1+$2)}')
+    legacy=$(echo "$s" | awk '{print $3}')
+    if [ "${legacy:-0}" -gt 0 ]; then
+      pen V5 "${vals}——检测到 ${legacy} 行旧格式机读段（无 run=）无法查重，请升级为 <!-- run=<id> tp=N fp=M --> 契约（r4-AutoClaw.md §2）"
+    else
+      ok V5 "台账机读段汇总（按 run 去重）：${vals}"
+    fi
   else
-    pen V5 "台账存在但无机读段（缺 <!-- tp=N fp=M --> 注释）"
+    pen V5 "台账存在但无机读段（缺 <!-- run=<id> tp=N fp=M --> 注释）"
   fi
 else
   pen V5 "台账不在当前目录：用 LEDGER_PATH=<02-台账.md 绝对路径> 重跑"
 fi
 
 echo "──────"
-echo "验收汇总：PASS=$P FAIL=$F PENDING=$D"
-[ "$F" -eq 0 ] && exit 0 || exit 1
+if   [ "$F" -gt 0 ]; then echo "验收未通过：FAIL=$F PASS=$P PENDING=$D"; exit 1
+elif [ "$D" -gt 0 ]; then echo "验收未完成：PENDING=$D PASS=$P FAIL=0——不算通过（按 D5 五条缺一不算）"; exit 2
+else                      echo "验收通过：五条全过（PASS=$P）"; exit 0
+fi
