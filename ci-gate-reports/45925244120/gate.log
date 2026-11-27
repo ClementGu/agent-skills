@@ -1,0 +1,52 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/agent-skills/agent-skills
+[ocr] estimated cost: ~5 file(s), est. 179K input + 26K output ≈ 205K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group ".gitignore" (1 file(s), max 1 lines, total 1 lines)
+[ocr]   ▶ file_find query_name=package.json
+[ocr]   ✔ file_find (3ms)
+[ocr]   ▶ code_search search_text=node_modules
+[ocr]   ✔ code_search (4ms)
+[ocr] Round 1/2 added no new findings for group ".gitignore"; stopping early
+[ocr] Plan completed for group ".github/workflows/code-review.yml,scripts/quality-gate.sh,tests/acceptance-check.sh,tests/gate-verdict-test.sh"
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=120
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=1 end_line=100
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=228 file_path=scripts/quality-gate.sh start_line=98
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read start_line=120 end_line=379 file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (2ms)
+[ocr] No tool calls parsed for .github/workflows/code-review.yml,scripts/quality-gate.sh,tests/acceptance-check.sh,tests/gate-verdict-test.sh, retrying...
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/gate-verdict-test.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr] Results written to ocr-report.json
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=5  comments=14
+severity: critical=1, high=1, low=5, medium=7
+tokens=446734  elapsed=6m27s
+
+✗ 存在 2 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/bug] .github/workflows/code-review.yml:374  这个重试循环没法从「最常见」的冲突里恢复：每次 run 都在 `ci-gate-reports/index.jsonl` 末尾追加一行，两个并发 run 的改动落在同一位置，rebase 必然在该文件上冲突；而 `|| { git rebase --abort || true; exit 1; }` 直接 `exit 1` 结束脚本，后面的第 2/3 次重试
+   [critical/security] .github/workflows/code-review.yml:137  这个「拒绝上传」的守卫只中断当前 step，并不能阻止泄密：`gate.log` 是 `exec > >(tee gate.log)` 写在工作区里的文件，本步 `exit 2` 之后，`组装…`（`if: always()`，第 192 行 `cp gate.log bundle/gate.log`）、`上传回写包`（`if: always()`）、以及 
+verdict=blocked
+coverage=5
+blocked=2
+────────────────────────────────────────────────────────
+门禁结论：exit 1
