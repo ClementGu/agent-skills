@@ -76,6 +76,23 @@ jobs:
             echo "::error::仓库没有配置 DEEPSEEK_API_KEY，门禁无法执行。请在 Settings → Secrets 添加。"
             exit 1
           fi
+          # 自检留痕：ocr 到底装成了什么（launcher / 平台二进制 / 悬空 symlink），一并带进回写包。
+          set +e
+          {
+            echo "which=$(command -v ocr || echo NONE)"
+            BIN=$(command -v ocr)
+            echo "--- ls -l $BIN ---"; ls -l "$BIN" 2>&1
+            echo "--- readlink -f ---"; readlink -f "$BIN" 2>&1
+            echo "--- head -3 target ---"; head -3 "$(readlink -f "$BIN")" 2>&1
+            echo "--- ocr --version ---"; ocr --version 2>&1; echo "rc=$?"
+            echo "--- npm ls -g ---"; npm ls -g --depth=0 2>&1 | head -10
+            PKG=$(npm root -g)/@alibaba-group/open-code-review
+            echo "--- pkg bin/ ---"; ls -l "$PKG/bin" 2>&1
+            echo "--- pkg 下可执行 ---"; find "$PKG" -maxdepth 3 -type f -perm -u+x 2>/dev/null | head -20
+            echo "--- 平台二进制候选 ---"; find "$PKG" -maxdepth 4 -type f \( -name 'ocr' -o -name 'ocr-*' -o -name '*.node' \) 2>/dev/null | head -20
+          } > diag-env.log 2>&1
+          set -e
+          cat diag-env.log
           ocr --version
 
       - name: 跑门禁
@@ -156,6 +173,7 @@ jobs:
           mkdir -p bundle
           # 诊断留痕：门禁日志 + 关键环境（secrets 已被 GH 自动 mask），方便事后不用 gh 也能查因。
           cp gate.log bundle/gate.log 2>/dev/null || echo "(no gate.log)" > bundle/gate.log
+          cp diag-env.log bundle/diag-env.log 2>/dev/null || true
           { echo "event=${GITHUB_EVENT_NAME}"; echo "base_ref=${GITHUB_BASE_REF}"; echo "head_sha=${GITHUB_SHA}"; echo "ocr_bin=$(command -v ocr || echo MISSING)"; echo "report_exists=$([ -f "${OCR_OUTPUT:-ocr-report.json}" ] && echo yes || echo no)"; } > bundle/diag.txt
           python3 - <<'PY'
           import json, os, datetime
@@ -315,6 +333,7 @@ jobs:
           cp ../bundle/report.json "${DEST}/report.json"
           cp ../bundle/meta.txt    "${DEST}/meta.txt"
           cp ../bundle/gate.log    "${DEST}/gate.log" 2>/dev/null || true
+          cp ../bundle/diag-env.log "${DEST}/diag-env.log" 2>/dev/null || true
           cp ../bundle/diag.txt    "${DEST}/diag.txt" 2>/dev/null || true
           # index.jsonl 追加（分支上已有则保留），去重同一 run_id 后追加本行
           touch ci-gate-reports/index.jsonl
