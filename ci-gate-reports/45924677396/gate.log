@@ -1,0 +1,117 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 6 file(s) changed, reviewing 6 in /home/runner/work/agent-skills/agent-skills
+[ocr] estimated cost: ~6 file(s), est. 201K input + 32K output ≈ 233K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group ".gitignore" (1 file(s), max 1 lines, total 1 lines)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[.github/workflows/code-review.yml]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=node_modules
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=package.json
+[ocr]   ✔ file_find (2ms)
+[ocr] Round 1/2 added no new findings for group ".gitignore"; stopping early
+[ocr] Plan completed for group "tests/acceptance-check.sh,tests/gate-verdict-test-qianwen.sh,tests/gate-verdict-test.sh"
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=PYCODE
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=gate-verdict-test
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=1 end_line=80
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=95 end_line=220
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=tests/
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=GITHUB_REPOSITORY
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=required_status_checks
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=acceptance-check
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=GH_TOKEN
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=02-台账
+[ocr]   ✔ code_search (3ms)
+[ocr] Plan completed for group ".github/workflows/code-review.yml,scripts/quality-gate.sh"
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=not-covered
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=manifest
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/gate-verdict-test.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr] No tool calls parsed for tests/acceptance-check.sh,tests/gate-verdict-test-qianwen.sh,tests/gate-verdict-test.sh, retrying...
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[.github/workflows/code-review.yml]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ code_search search_text=tests/
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=acceptance-check
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=.github/workflows
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=quality-gate file_patterns=[.github/workflows/ scripts/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/quality-gate.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=tests/gate-verdict-test.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=GITHUB_REPO
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=GITHUB_REPOSITORY
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ code_search search_text=r3-千问
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=ci-gate-reports
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=326 end_line=376
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr] Results written to ocr-report.json
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=6  comments=24
+severity: high=4, low=8, medium=12
+tokens=975690  elapsed=5m1s
+
+✗ 存在 4 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/bug] tests/acceptance-check.sh:64  Only an empty body is treated as “unreachable”. Any non-200 response that still carries a JSON body (expired/under-scoped token → `{"message":"Bad credentials"}`/403 rate limit, 40
+   [high/test] tests/gate-verdict-test-qianwen.sh:12  This tests a local re-implementation, not `scripts/quality-gate.sh`: every assertion compares the replica with expectations written from the same replica, so it is green by constru
+   [high/security] .github/workflows/code-review.yml:137  The masking block cannot actually prevent the key from reaching the `ci-gate-reports` branch.  1. `sed ... || true` swallows a failed/partial replacement; when the follow-up `grep`
+   [high/bug] scripts/quality-gate.sh:162  Fail-open when the report has no usable `manifest.coverage.selected`. `cov` defaults to `{}` and `reviewable` to `0`, so a report with a missing/renamed `manifest` (older ocr versi
+verdict=blocked
+coverage=6
+blocked=4
+────────────────────────────────────────────────────────
+门禁结论：exit 1
