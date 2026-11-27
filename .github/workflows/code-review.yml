@@ -134,10 +134,20 @@ jobs:
           RC=$?
           # ocr 第 10 跑指出：sed || true 会吞掉替换失败，且只扫 gate.log 一个文件不够。
           # 改成 fail-closed：扫 gate.log 和 ocr-report.json，任何一个仍含密钥就判红、不上传（宁可没有报告，也不泄密）。
+          # ocr 第 11 跑 critical：上一版只 exit 2，但 gate.log 已落在工作区，后续 if: always() 的组装/上传步骤照样会把它带走。
+          # 所以必须就地抹除；抹不掉就把文件清空（宁可丢日志，不可泄密）。
           if [ -n "${DEEPSEEK_API_KEY:-}" ]; then
             for f in gate.log ocr-report.json; do
               [ -f "$f" ] || continue
-              grep -qF "${DEEPSEEK_API_KEY}" "$f" && { echo "::error::$f 含密钥，拒绝上传"; exit 2; }
+              if grep -qF "${DEEPSEEK_API_KEY}" "$f"; then
+                sed -i "s|${DEEPSEEK_API_KEY}|***MASKED***|g" "$f" 2>/dev/null || true
+                if grep -qF "${DEEPSEEK_API_KEY}" "$f"; then
+                  : > "$f"
+                  echo "::warning::$f 抹除失败，已清空以防泄密"
+                else
+                  echo "▸ $f 命中密钥，已就地抹除"
+                fi
+              fi
             done
           fi
           set -e
@@ -354,11 +364,8 @@ jobs:
           cp ../bundle/gate.log    "${DEST}/gate.log" 2>/dev/null || true
           cp ../bundle/diag-env.log "${DEST}/diag-env.log" 2>/dev/null || true
           cp ../bundle/diag.txt    "${DEST}/diag.txt" 2>/dev/null || true
-          # index.jsonl 追加（分支上已有则保留），去重同一 run_id 后追加本行
-          touch ci-gate-reports/index.jsonl
-          grep -v "\"run_id\": *\"${RUN_ID}\"" ci-gate-reports/index.jsonl > "${DEST}/../index.tmp" || true
-          mv "${DEST}/../index.tmp" ci-gate-reports/index.jsonl
-          cat ../bundle/index.line >> ci-gate-reports/index.jsonl
+          # ocr 第 11 跑指出：共享的 index.jsonl 是并发冲突的唯一来源，而它本来就是可重建的派生数据。
+          # 每个 run 一个独立目录（RUN_ID 唯一），去掉共享文件后并发 push 不再冲突。
           git add -A ci-gate-reports
           if git diff --cached --quiet; then
             echo "▸ 无变更，跳过提交"; exit 0
@@ -372,7 +379,19 @@ jobs:
             fi
             echo "▸ push 冲突，rebase 后重试 ${i}/3"
             git fetch -q --depth=50 origin ci-gate-reports || exit 1
-            git rebase -q FETCH_HEAD || { git rebase --abort || true; exit 1; }
+            # 目录互不相交，rebase 理论上可直接过；真冲突就放弃重排、以远端为准重建本 run 目录。
+            if ! git rebase -q FETCH_HEAD; then
+              git rebase --abort 2>/dev/null || true
+              git reset -q --hard FETCH_HEAD
+              mkdir -p "${DEST}"
+              cp ../bundle/report.json "${DEST}/report.json"
+              cp ../bundle/meta.txt    "${DEST}/meta.txt"
+              cp ../bundle/gate.log    "${DEST}/gate.log" 2>/dev/null || true
+              cp ../bundle/diag.txt    "${DEST}/diag.txt" 2>/dev/null || true
+              cp ../bundle/diag-env.log "${DEST}/diag-env.log" 2>/dev/null || true
+              git add -A ci-gate-reports
+              git commit -q -m "gate: ${VERDICT} run ${RUN_ID} [skip ci]" || true
+            fi
           done
           echo "::error::回写失败（3 次重试后仍冲突）；门禁结论以 job「ocr 质量门禁」为准，不受本 job 影响"
           exit 1
