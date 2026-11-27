@@ -1,0 +1,96 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/agent-skills/agent-skills
+[ocr] estimated cost: ~5 file(s), est. 182K input + 26K output ≈ 208K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Plan completed for group ".gitignore,tests/acceptance-check.sh,tests/gate-verdict-test.sh"
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=PYCODE file_patterns=[scripts/ tests/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=tp=\d+ fp=\d+ use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=台账
+[ocr]   ✔ file_find (3ms)
+[ocr] Plan completed for group ".github/workflows/code-review.yml,scripts/quality-gate.sh"
+[ocr]   ▶ code_search search_text=acceptance-check|gate-verdict-test use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=GITHUB_REPO
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/gate-verdict-test.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ code_search file_patterns=[*.json *.md *.sh *.yml] search_text=manifest
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=review_limit_reached
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr] Round 2 failed for group ".gitignore,tests/acceptance-check.sh,tests/gate-verdict-test.sh": LLM completion error: POST "https://api.deepseek.com/chat/completions": 402 Payment Required {"message":"Insufficient Balance (request_id: 2122af28-1334-40b5-a90c-780c3a748b81)","type":"insufficient_balance_error","param":null,"code":"invalid_request_error"} (keeping earlier findings)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr] Subtask error for group "CI workflow and quality gate pipeline": LLM completion error: POST "https://api.deepseek.com/chat/completions": 402 Payment Required {"message":"Insufficient Balance (request_id: 03058f24-600d-4e1d-961d-207c3ab5e091)","type":"insufficient_balance_error","param":null,"code":"invalid_request_error"}
+[ocr] Results written to ocr-report.json
+{
+  "status": "failed",
+  "llm": {
+    "provider": "deepseek",
+    "model": "deepseek-reasoner"
+  },
+  "summary": {
+    "files_reviewed": 5,
+    "comments": 0,
+    "total_tokens": 361726,
+    "input_tokens": 296401,
+    "output_tokens": 65325,
+    "cache_read_tokens": 222080,
+    "elapsed": "3m6s"
+  },
+  "tool_calls": {
+    "total": 19,
+    "by_tool": {
+      "code_comment": 2,
+      "code_search": 6,
+      "file_find": 1,
+      "file_read": 9,
+      "file_read_diff": 1
+    },
+    "failure": 0,
+    "failure_by_tool": {},
+    "failure_details": []
+  },
+  "comments": null,
+  "session_id": "db322eb8-8136-4468-bf52-51cc9a8a6fb9"
+}
+[ocr] Session: db322eb8-8136-4468-bf52-51cc9a8a6fb9 (retry with: --resume db322eb8-8136-4468-bf52-51cc9a8a6fb9)
+Error: review incomplete: 2 of 5 selected item(s) failed
+────────────────────────────────────────────────────────
+status=partial  files_reviewed=5  comments=18
+severity: high=1, low=7, medium=10
+tokens=361726  elapsed=3m6s
+✗ ocr 运行失败（status=partial, rc=1）—— 判定为「没审成」，不放过
+verdict=error
+coverage=5
+blocked=unknown
+────────────────────────────────────────────────────────
+门禁结论：exit 2
