@@ -88,7 +88,7 @@ jobs:
           } > diag-env.log 2>&1
           set -e
           cat diag-env.log
-          ocr --version
+          echo "▸ 此步只做前置检查与留痕；ocr 在跑门禁步内本地安装（run 45922603897 实测：安装前 ocr 尚不存在，此处若强校验会误杀整个 job）"
 
       - name: 跑门禁
         id: gate
