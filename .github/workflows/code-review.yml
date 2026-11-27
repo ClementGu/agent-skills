@@ -41,7 +41,8 @@ jobs:
       OCR_PROVIDER: deepseek
       OCR_MODEL: deepseek-reasoner
       OCR_FAIL_SEVERITIES: critical,high
-      OCR_MAX_TOKENS: 800000
+      # 预算只是上限、不是消耗：实际用多少算多少。6 个文件实测 ~86 万，80 万会一直误报截断，故提到 160 万。
+      OCR_MAX_TOKENS: 1600000
       OCR_OUTPUT: ocr-report.json
       # key 不放 job 级 env：否则每个 step 都能读到，包括未固定版本的安装步骤
 
@@ -59,7 +60,10 @@ jobs:
       - name: 本地安装 open-code-review（无 secret）
         # 单独成步且本步没有任何 secret：ocr 的 postinstall 会下载二进制，不能让它跑在有 key 的环境里（ocr 第 7 跑实测 high/security）。
         # 装到仓库本地 node_modules，跑门禁步用显式路径调用，不依赖全局 prefix（run 45922467451 实测全局装跨 step 会丢）。
+        # 必须装在 PR 工作区之外：本步 cwd 是 PR 的 merge commit，若 PR 自带 package.json/.npmrc，npm 会执行它的生命周期钩子（ocr 第 8 跑 high/security）。
         run: |
+          mkdir -p "$RUNNER_TEMP/ocr"
+          cd "$RUNNER_TEMP/ocr"
           npm install --no-save --no-audit --no-fund @alibaba-group/open-code-review@1.14.3
           ./node_modules/.bin/ocr --version
 
@@ -115,8 +119,8 @@ jobs:
           echo "▸ base=$BASE"
           git fetch --no-tags origin "+refs/heads/${BASE}:refs/remotes/origin/${BASE}"
           # 二进制由上一步装进仓库本地，这里只把它放到 PATH 前面；不再让本步（有 key）执行任何安装。
-          export PATH="$PWD/node_modules/.bin:$PATH"
-          ./node_modules/.bin/ocr --version || { echo "::error::ocr 不可用，无法评审"; exit 2; }
+          export PATH="$RUNNER_TEMP/ocr/node_modules/.bin:$PATH"
+          command -v ocr >/dev/null && ocr --version || { echo "::error::ocr 不可用，无法评审"; exit 2; }
           # r4-workbuddy C4：PR 下 checkout 的是 merge commit，直接跑 scripts/ 等于让被审者自带判据。
           # 只取 base 分支上的判定脚本到 /tmp 执行；取不到就判红，绝不回退到 PR 里的副本。
           if ! git show "origin/${BASE}:scripts/quality-gate.sh" > /tmp/gate-base.sh 2>/dev/null; then

@@ -57,15 +57,22 @@ if [ -z "${GH_TOKEN:-}" ]; then
 elif ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
   pen V2b "缺 curl/jq，无法机查分支保护"
 else
-  prot=$(curl -s --max-time 10 -H "Authorization: Bearer ${GH_TOKEN}" \
-    "https://api.github.com/repos/${GITHUB_REPO:-ClementGu/agent-skills}/branches/main" 2>/dev/null \
-    | jq -r '.protected // "unreachable"' 2>/dev/null)
-  case "$prot" in
-    true)          ok V2b "branches/main protected=true（不可合并由服务端保证）" ;;
-    false)         bad V2b "protected=false——分支保护未配置（D5-2 后半不满足）" ;;
-    unreachable)   pen V2b "api.github.com 不可达（本机被拦/超时）——请 owner 界面核对，不作为 FAIL" ;;
-    *)             pen V2b "api 响应异常，无法机查" ;;
-  esac
+  # ocr 第 8 跑指出：protected=true 只说明有保护，不说明挂了 required check。
+  # 必须读到 required_status_checks.contexts 里逐字有「ocr 质量门禁」，才算 D5-2 后半成立。
+  resp=$(curl -s --max-time 10 -H "Authorization: Bearer ${GH_TOKEN}" \
+    "https://api.github.com/repos/${GITHUB_REPO:-ClementGu/agent-skills}/branches/main" 2>/dev/null)
+  if [ -z "$resp" ]; then
+    pen V2b "api.github.com 不可达（本机被拦/超时）——请 owner 界面核对，不作为 FAIL"
+  else
+    ctxs=$(printf '%s' "$resp" | jq -r '.protection.required_status_checks.contexts[]?' 2>/dev/null)
+    if printf '%s\n' "$ctxs" | grep -qx 'ocr 质量门禁'; then
+      ok V2b "main 的 required_status_checks 逐字包含「ocr 质量门禁」"
+    elif [ -z "$ctxs" ]; then
+      bad V2b "main 未配置 required status check——分支保护形同虚设（D5-2 后半不满足）"
+    else
+      bad V2b "required checks 里没有「ocr 质量门禁」，现有：$(printf '%s' "$ctxs" | tr '\n' ',')（名称必须逐字一致）"
+    fi
+  fi
 fi
 
 # V5 假阳率台账（D5-5）：机读段按 run 去重后汇总

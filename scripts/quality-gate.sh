@@ -174,9 +174,12 @@ warn_types = {str((w or {}).get("type") or "") for w in (d.get("warnings") or []
 # ① status 不是 complete/skipped（incomplete/partial 一类）；② 实际用量已顶到预算。
 _budget = int(os.environ.get("OCR_MAX_TOKENS") or 0)
 _tokens = int(summary.get("total_tokens") or 0)
+# 保持 fail-closed：只要 ocr 自己报了预算告警，就当「没审完」。
+# 注意 files_reviewed==0 不在此列——那是 D1 的「该审没审到」，要走 error 而不是 degraded。
+_partial = reviewable > 0 and 0 < files_reviewed < reviewable
 _truncated = ("review_limit_reached" in warn_types
               or status in ("incomplete", "partial")
-              or (_budget > 0 and _tokens >= _budget))
+              or _partial)
 if _truncated:
     print("")
     print("✗ DEGRADED —— ocr 触到 token 预算上限，评审没跑完。")
