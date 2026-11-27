@@ -59,10 +59,14 @@ elif ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
 else
   # ocr 第 8 跑指出：protected=true 只说明有保护，不说明挂了 required check。
   # 必须读到 required_status_checks.contexts 里逐字有「ocr 质量门禁」，才算 D5-2 后半成立。
-  resp=$(curl -s --max-time 10 -H "Authorization: Bearer ${GH_TOKEN}" \
+  # ocr 第 10 跑指出：只看 body 非空不够——401/403 也带 JSON body，会把「没权限」误判成「没配」。
+  # 必须读 HTTP 状态码：200 才当有效证据，其它一律 PENDING。
+  raw=$(curl -s -w '\n%{http_code}' --max-time 10 -H "Authorization: Bearer ${GH_TOKEN}" \
     "https://api.github.com/repos/${GITHUB_REPO:-ClementGu/agent-skills}/branches/main" 2>/dev/null)
-  if [ -z "$resp" ]; then
-    pen V2b "api.github.com 不可达（本机被拦/超时）——请 owner 界面核对，不作为 FAIL"
+  resp=${raw%$'\n'*}
+  code=${raw##*$'\n'}
+  if [ -z "$resp" ] || [ "$code" != "200" ]; then
+    pen V2b "api 返回 ${code:-无响应}（非 200：token 失效/权限不足/被拦）——请 owner 界面核对，不作为 FAIL"
   else
     ctxs=$(printf '%s' "$resp" | jq -r '.protection.required_status_checks.contexts[]?' 2>/dev/null)
     if printf '%s\n' "$ctxs" | grep -qx 'ocr 质量门禁'; then

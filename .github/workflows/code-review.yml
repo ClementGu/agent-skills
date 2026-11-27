@@ -132,10 +132,13 @@ jobs:
           # 全量留痕：CI 上出错时日志不进 artifact，无法回读，故 tee 到 gate.log 随回写包一起带走。
           bash /tmp/gate-base.sh --from "origin/${BASE}"
           RC=$?
-          # 双保险：万一 ocr 或某条命令把 key 打到输出里，落分支前先抹掉。
+          # ocr 第 10 跑指出：sed || true 会吞掉替换失败，且只扫 gate.log 一个文件不够。
+          # 改成 fail-closed：扫 gate.log 和 ocr-report.json，任何一个仍含密钥就判红、不上传（宁可没有报告，也不泄密）。
           if [ -n "${DEEPSEEK_API_KEY:-}" ]; then
-            sed -i "s|${DEEPSEEK_API_KEY}|***MASKED***|g" gate.log 2>/dev/null || true
-            grep -q "${DEEPSEEK_API_KEY}" gate.log 2>/dev/null && echo "::error::gate.log 仍含密钥，拒绝上传" && exit 2
+            for f in gate.log ocr-report.json; do
+              [ -f "$f" ] || continue
+              grep -qF "${DEEPSEEK_API_KEY}" "$f" && { echo "::error::$f 含密钥，拒绝上传"; exit 2; }
+            done
           fi
           set -e
           # 把真实退出码也写进 output：判定层 emit 只给 verdict/coverage/blocked，不给 exit。

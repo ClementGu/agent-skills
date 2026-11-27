@@ -159,7 +159,15 @@ if blocking:
     sys.exit(1)
 
 # ── D1a（r4-豆包 实测修正）：先判「无可审文件」——否则 D2 截断会把纯文档 PR 误红
-cov = (d.get("manifest") or {}).get("coverage") or {}
+# ocr 第 10 跑指出：这里原来 fail-open —— manifest 缺失/字段改名时 cov={} → reviewable=0 → 直接判 na 放行。
+# 只有「明确的空列表」才算真的没有可审文件；拿不到这个字段就是「不知道」，必须红。
+cov = (d.get("manifest") or {}).get("coverage")
+if not isinstance(cov, dict) or not isinstance(cov.get("selected"), list):
+    print("")
+    print("✗ ERROR —— 报告里拿不到 manifest.coverage.selected（缺失或字段改名）。")
+    print("    无法判断「有没有可审文件」，按 fail-closed 判红，绝不默认通过。")
+    emit(verdict="error", coverage="0", blocked="unknown")
+    sys.exit(2)
 reviewable = len(cov.get("selected") or [])
 if reviewable == 0 and (status == "skipped" or (files_reviewed == 0 and not comments)):
     print("")
