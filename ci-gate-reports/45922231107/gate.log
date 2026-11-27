@@ -1,0 +1,9 @@
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+/tmp/gate-base.sh: line 93: /opt/hostedtoolcache/node/22.23.5/x64/bin/ocr: No such file or directory
+✗ ocr 没有产出结果文件（rc=127）—— 判定为「没审成」
+verdict=error
+coverage=0
+blocked=unknown
+────────────────────────────────────────────────────────
+门禁结论：exit 2
