@@ -12,8 +12,10 @@ BASE="${1:-main}"
 
 git fetch -q origin "$BASE" || { echo "fetch $BASE 失败" >&2; exit 2; }
 TIP=$(git rev-parse "origin/$BASE")
-# 用一个肯定不是 main 祖先的空提交做探测源，避免误改内容
-PROBE=$(git commit-tree "$(git rev-parse "origin/$BASE^{tree}")" -p "$TIP" -m "protection probe" 2>/dev/null)
+# 关键：探测提交必须「非快进」。挂在 TIP 上就是快进，管理员可被放行（实测踩过一次）。
+# 挂在 TIP~1 上则必须 force 才能落到 main，受保护分支会直接拒绝，且不改变任何内容。
+PARENT=$(git rev-parse "origin/$BASE~1" 2>/dev/null || git rev-parse "origin/$BASE")
+PROBE=$(git commit-tree "$(git rev-parse "origin/$BASE^{tree}")" -p "$PARENT" -m "protection probe (non-ff)" 2>/dev/null)
 [ -n "$PROBE" ] || { echo "建探测提交失败" >&2; exit 2; }
 
 MSG=$(git push --force origin "$PROBE:refs/heads/$BASE" 2>&1)
