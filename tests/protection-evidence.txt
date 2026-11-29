@@ -1,3 +1,9 @@
-result=unprotected
+result=protected
 method=force-push-probe
-ts=2026-11-29T17:01:05Z
+branch=main
+expected_check=ocr 质量门禁
+ts=2026-11-29T17:01:32Z
+--- 服务端原话 ---
+error: GH006: Protected branch update failed for refs/heads/main.        
+- Cannot force-push to this branch        
+check_seen=no

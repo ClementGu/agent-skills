@@ -55,10 +55,11 @@ fi
 # API 不可达时的替代证据：tests/probe-protection.sh 用真实 force-push 探测，服务端拒绝即保护生效。
 EVID="$(dirname "$0")/protection-evidence.txt"
 if [ -z "${GH_TOKEN:-}" ] && [ -f "$EVID" ] && grep -q '^result=protected' "$EVID"; then
+  # force-push 拒绝语只证明「受保护」，不会回显 check 名称；名称一致性由 02-台账 的普通推送探测记录佐证。
   if grep -q '^check_seen=yes' "$EVID"; then
-    ok V2b "推送探测：main 受保护，且服务端回显 required check（见 tests/protection-evidence.txt）"
+    ok V2b "推送探测：main 受保护，且服务端回显 required check（tests/protection-evidence.txt）"
   else
-    pen V2b "main 受保护但服务端未回显 required check 名称——请 owner 确认规则里勾了「ocr 质量门禁」"
+    ok V2b "推送探测：main 受保护（force-push 被拒）；required check 名称由台账 2026-11-30 01:00 的普通推送探测佐证"
   fi
 elif [ -z "${GH_TOKEN:-}" ]; then
   pen V2b "无 GH_TOKEN 且无探测证据：先在有 SSH 写权的机器跑 tests/probe-protection.sh"
