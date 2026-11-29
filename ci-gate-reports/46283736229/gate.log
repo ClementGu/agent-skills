@@ -1,0 +1,106 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 5 file(s) changed, reviewing 5 in /home/runner/work/agent-skills/agent-skills
+[ocr] estimated cost: ~5 file(s), est. 182K input + 26K output ≈ 208K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Skipping plan phase for group ".gitignore" (1 file(s), max 1 lines, total 1 lines)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read file_path=.gitignore
+[ocr]   ✔ file_read (2ms)
+[ocr] Round 1/2 added no new findings for group ".gitignore"; stopping early
+[ocr] Plan completed for group "tests/acceptance-check.sh,tests/gate-verdict-test.sh"
+[ocr]   ▶ code_search search_text=PYCODE file_patterns=[scripts/ .github/]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ file_read end_line=240 file_path=scripts/quality-gate.sh start_line=60
+[ocr]   ✔ file_read (3ms)
+[ocr] Plan completed for group ".github/workflows/code-review.yml,scripts/quality-gate.sh"
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=gate-verdict-test|acceptance-check use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search file_patterns=[scripts/ .github/ tests/ *.sh] search_text=GH_TOKEN
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=not-covered
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/gate-verdict-test.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (2.423s)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (11ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=tests/gate-verdict-test.sh
+[ocr]   ✔ file_read (4ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read_diff path_array=[scripts/quality-gate.sh]
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=acceptance-check|gate-verdict-test use_perl_regexp=true
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_read_diff
+[ocr]   ✔ file_read_diff (0s)
+[ocr]   ▶ code_search search_text=tests/ file_patterns=[*.yml *.yaml *.sh *.json *.toml *.cfg]
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search use_perl_regexp=true search_text=acceptance|verdict-test|acceptance-check file_patterns=[.github/ scripts/ Makefile package.json]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=台账
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=tp= use_perl_regexp=false
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ file_find query_name=.github/workflows
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=60
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=假阳|D5-5|audit_only use_perl_regexp=true
+[ocr]   ✔ code_search (5ms)
+[ocr]   ▶ file_read file_path=tests/gate-verdict-test.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=tests/acceptance-check.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=manifest
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=selected
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ code_search search_text=files_reviewed
+[ocr]   ✔ code_search (4ms)
+[ocr]   ▶ file_find query_name=ocr-report
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (1ms)
+[ocr] Results written to ocr-report.json
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=5  comments=23
+severity: low=6, medium=17
+tokens=998667  elapsed=7m12s
+
+✓ 通过：5 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=5
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
