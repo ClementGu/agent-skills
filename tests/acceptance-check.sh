@@ -52,8 +52,16 @@ else
 fi
 
 # V2b 分支保护（D5-2 后半）：token 可查；网络不可达/缺工具 → PENDING，不误报 FAIL
-if [ -z "${GH_TOKEN:-}" ]; then
-  pen V2b "无 GH_TOKEN：owner 在 Settings→Branches 核对 main require check=「ocr 质量门禁」（逐字一致，见千问 r3）"
+# API 不可达时的替代证据：tests/probe-protection.sh 用真实 force-push 探测，服务端拒绝即保护生效。
+EVID="$(dirname "$0")/protection-evidence.txt"
+if [ -z "${GH_TOKEN:-}" ] && [ -f "$EVID" ] && grep -q '^result=protected' "$EVID"; then
+  if grep -q '^check_seen=yes' "$EVID"; then
+    ok V2b "推送探测：main 受保护，且服务端回显 required check（见 tests/protection-evidence.txt）"
+  else
+    pen V2b "main 受保护但服务端未回显 required check 名称——请 owner 确认规则里勾了「ocr 质量门禁」"
+  fi
+elif [ -z "${GH_TOKEN:-}" ]; then
+  pen V2b "无 GH_TOKEN 且无探测证据：先在有 SSH 写权的机器跑 tests/probe-protection.sh"
 elif ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
   pen V2b "缺 curl/jq，无法机查分支保护"
 else
