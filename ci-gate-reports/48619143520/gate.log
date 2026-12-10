@@ -1,0 +1,72 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 4 file(s) changed, reviewing 1 in /home/runner/work/agent-skills/agent-skills
+[ocr] Skipping README.md — filtered by path/extension rules
+[ocr] Skipping rules/主人工作准则.md — filtered by path/extension rules
+[ocr] Skipping skills/master-work-rules/SKILL.md — filtered by path/extension rules
+[ocr] Filtered 3 file(s) by include/exclude rules
+[ocr] estimated cost: ~1 file(s), est. 47K input + 5K output ≈ 52K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Plan completed for group ".github/workflows/code-review.yml"
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=280 end_line=420
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=120 end_line=280
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=420 end_line=653 file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=permissions: file_patterns=[.github/workflows/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=issues/ file_patterns=[.github/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=280 end_line=460
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read start_line=1 end_line=120 file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=455 end_line=653
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=180 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=120 end_line=182
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=pull-requests|contents: write|write-all use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=ocr-gate|check_name|check= use_perl_regexp=true file_patterns=[scripts/ docs/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=quality-gate.sh
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=.github/workflows
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=1 end_line=120
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh start_line=120 end_line=228
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=code-review.yml
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=tests
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ code_search search_text=report.json file_patterns=[tests/]
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=1  comments=5
+severity: high=1, low=1, medium=3
+tokens=473605  elapsed=3m23s
+
+✗ 存在 1 条 fail 级别发现（阈值 critical,high），门禁拦截：
+   [high/security] .github/workflows/code-review.yml:517  评论正文里的 `path` / `start_line` / `category` / `content` 全部来自 `ocr-report.json`（模型对 PR diff 的输出，路径本身也是 PR 可控的），却直接拼进了一条由 bot 身份发布的 markdown 评论：`content` 只做了空白折叠，`path` 甚至未经 `one_line(
+verdict=blocked
+coverage=1
+blocked=1
+────────────────────────────────────────────────────────
+门禁结论：exit 1
