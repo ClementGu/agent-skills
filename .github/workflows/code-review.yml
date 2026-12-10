@@ -160,6 +160,10 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os
+          def _ann(v):
+              # 注指令字段禁换行/逗号/冒号/百分号，防止路径或消息截断/注入
+              s = " ".join(str(v if v is not None else "").split())
+              return s.replace(":", "：").replace(",", "，").replace("%", "%25")[:120]
           p = os.environ.get("OCR_OUTPUT", "ocr-report.json")
           if not os.path.exists(p):
               raise SystemExit(0)
@@ -168,7 +172,7 @@ jobs:
               if (c.get("severity") or "").lower() not in ("critical", "high"):
                   continue
               msg = (c.get("content") or "").replace("\n", " ").replace("%", "%25").replace("\r", "")
-              print(f"::error file={c.get('path')},line={c.get('start_line')}::[{c.get('severity')}] {msg[:400]}")
+              print(f"::error file={_ann(c.get('path'))},line={_ann(c.get('start_line'))}::[{_ann(c.get('severity'))}] {_ann(msg)[:400]}")
           PY
 
       - name: 上传评审报告
@@ -517,6 +521,14 @@ jobs:
           def one_line(s, limit=400):
               return " ".join(str(s or "").split())[:limit]
 
+          def safe_code(s, limit=200):
+              # 代码段/内联 code 用：禁掉反引号与尖括号，防止闭合代码段或注入 HTML
+              return one_line(s, limit).replace("`", "'").replace("<", "‹").replace(">", "›")
+
+          def safe_text(s, limit=400):
+              # 正文用：在 safe_code 基础上钝化 @ 提醒（零宽字符断开），防止批量 ping
+              return safe_code(s, limit).replace("@", "@\u200b")
+
           hard = [c for c in comments if str(c.get("severity") or "").lower() in HARD]
           soft = [c for c in comments if str(c.get("severity") or "").lower() not in HARD]
           hard_cnt = int(findings.get("critical") or 0) + int(findings.get("high") or 0)
@@ -554,9 +566,9 @@ jobs:
               L.append("")
               for i, c in enumerate(hard[:MAX_LIST], 1):
                   L.append("%d. `%s:%s` **[%s/%s]** %s" % (
-                      i, c.get("path") or "?", c.get("start_line") or "?",
-                      c.get("severity") or "?", c.get("category") or "-",
-                      one_line(c.get("content"))))
+                      i, safe_code(c.get("path") or "?", 120), safe_code(c.get("start_line") or "?", 16),
+                      safe_code(c.get("severity") or "?", 24), safe_code(c.get("category") or "-", 24),
+                      safe_text(c.get("content"))))
               L.append("")
               if len(hard) > MAX_LIST:
                   L.append("… 另有 %d 条未列出，见本次 run 的 `ocr-report` artifact。"
@@ -573,9 +585,9 @@ jobs:
               L.append("")
               for c in soft[:MAX_LIST]:
                   L.append("- `%s:%s` [%s/%s] %s" % (
-                      c.get("path") or "?", c.get("start_line") or "?",
-                      c.get("severity") or "?", c.get("category") or "-",
-                      one_line(c.get("content"), 240)))
+                      safe_code(c.get("path") or "?", 120), safe_code(c.get("start_line") or "?", 16),
+                      safe_code(c.get("severity") or "?", 24), safe_code(c.get("category") or "-", 24),
+                      safe_text(c.get("content"), 240)))
               if len(soft) > MAX_LIST:
                   L.append("- … 另有 %d 条，见 `ocr-report` artifact" % (len(soft) - MAX_LIST))
               L.append("")
