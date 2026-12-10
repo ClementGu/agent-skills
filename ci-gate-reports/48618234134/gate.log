@@ -1,0 +1,54 @@
+▸ base=main
+open-code-review v1.14.3 (f6379f71) linux/amd64
+built at: 2026-11-24T08:10:10Z
+https://github.com/alibaba/open-code-review
+▸ 判定脚本来自 origin/main
+▸ provider=deepseek model=deepseek-reasoner（key 由环境变量注入）
+▸ mode=review --from origin/main
+[ocr] 4 file(s) changed, reviewing 1 in /home/runner/work/agent-skills/agent-skills
+[ocr] Skipping README.md — filtered by path/extension rules
+[ocr] Skipping rules/主人工作准则.md — filtered by path/extension rules
+[ocr] Skipping skills/master-work-rules/SKILL.md — filtered by path/extension rules
+[ocr] Filtered 3 file(s) by include/exclude rules
+[ocr] estimated cost: ~1 file(s), est. 47K input + 5K output ≈ 52K total tokens (rough; agent tool-use inflates this — actual reported after run)
+[ocr] token budget: 1.6M (dispatch stops once exceeded)
+[ocr] Plan completed for group ".github/workflows/code-review.yml"
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=1 end_line=200
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read end_line=660 file_path=.github/workflows/code-review.yml start_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=200 end_line=300
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=concurrency|timeout-minutes|pull_request_target file_patterns=[.github/workflows/code-review.yml] use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ code_search search_text=action= file_patterns=[.github/workflows/]
+[ocr]   ✔ code_search (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] No tool calls parsed for .github/workflows/code-review.yml, retrying...
+[ocr]   ▶ file_read start_line=1 end_line=420 file_path=.github/workflows/code-review.yml
+[ocr]   ✔ file_read (3ms)
+[ocr]   ▶ file_read file_path=.github/workflows/code-review.yml start_line=420 end_line=653
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_search search_text=ocr-gate|ocr-report|pull-requests|issues/comments use_perl_regexp=true
+[ocr]   ✔ code_search (3ms)
+[ocr]   ▶ file_find query_name=.github/workflows
+[ocr]   ✔ file_find (2ms)
+[ocr]   ▶ file_read file_path=scripts/quality-gate.sh
+[ocr]   ✔ file_read (2ms)
+[ocr]   ▶ code_comment
+[ocr]   ✔ code_comment (0s)
+[ocr] Results written to ocr-report.json
+────────────────────────────────────────────────────────
+status=complete  files_reviewed=1  comments=7
+severity: low=3, medium=4
+tokens=367338  elapsed=3m18s
+
+✓ 通过：1 个文件审过，critical,high 级别 0 条。
+  注意口径：这只说明「ocr 没报严重问题」，不等于代码合格——
+  官方承认其大 PR 召回低于通用 agent，是拿召回换精度。
+verdict=pass
+coverage=1
+blocked=0
+────────────────────────────────────────────────────────
+门禁结论：exit 0
